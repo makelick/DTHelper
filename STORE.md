@@ -33,7 +33,7 @@ HYPERLIQUID SPOT
 On HyperEVM token pages an "HL Spot" badge shows when the token can be moved to HyperCore and traded on Hyperliquid spot, even if it has little DEX liquidity. Matched by the exact contract address Hyperliquid links to the spot token; hover for 24h volume, click to open the market.
 
 BRIDGE LOOKUP
-On transaction pages it adds "Search at" buttons that open the same hash on LayerZero Scan, Wormholescan, Axelarscan, deBridge, Hyperlane explorer and Chainlink CCIP Explorer.
+On transaction pages it adds "Search at" buttons that open the same hash on LayerZero Scan, Wormholescan, Chainlink CCIP Explorer, Axelarscan, deBridge and Hyperlane explorer.
 
 SUPPORTED EXPLORERS
 Etherscan, BscScan, PolygonScan, BaseScan, Arbiscan, SnowScan, Optimistic Etherscan, Uniscan, Berascan, GnosisScan, SonicScan, HyperEVM Scan, RobinScan (robin.etherscan.io), Arc (arc.etherscan.io) and Solscan.
