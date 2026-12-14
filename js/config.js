@@ -86,7 +86,7 @@ const SCANNER_CONFIG = {
     taxProvider: 'goplus',
     goplusChainId: '100',
     geckoNetwork: 'xdai',
-    dexscreenerChainId: 'xdai',
+    // No dexscreenerChainId: Dexscreener has no Gnosis pairs.
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     theme: 'gnosis',
   },

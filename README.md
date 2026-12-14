@@ -34,7 +34,7 @@ On **token pages** (e.g. `etherscan.io/token/0x...` or `solscan.io/token/<addres
 - **24h volume** (USD) and **24h trades** (buys / sells), so you can see whether the pool is actually active
 - **Link** to the pool on GeckoTerminal or Dexscreener
 
-Pools with no volume and no trades in the last 24h are dimmed.
+Pools with no volume and no trades in the last 24h are dimmed. Pools from both sources are merged by pool address. On Gnosis, pools come from GeckoTerminal only, because Dexscreener does not cover Gnosis.
 
 On **HyperEVM** token pages an **HL Spot** badge appears next to the panel title when the token can be moved to HyperCore and traded on [Hyperliquid](https://app.hyperliquid.xyz/) spot, even if it has little or no DEX liquidity. The match is exact: the token's contract must be the one Hyperliquid links to a spot token (`evmContract` in the `spotMetaAndAssetCtxs` info response), and the token must have a spot market. Hover for the Hyperliquid ticker and 24h volume per pair; click to open the market. The badge is dimmed when there were no trades in the last 24h.
 

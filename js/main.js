@@ -60,21 +60,23 @@ async function loadAndShowPools(ctx) {
     })()
     : Promise.resolve([]);
 
-  var dxPromise = (function () {
-    var start = performance.now();
-    return fetchDexscreenerPools(config.dexscreenerChainId, address)
-      .then(function (pools) {
-        dxMs = Math.round(performance.now() - start);
-        debugLog(debug, 'Dexscreener', dxMs + 'ms, pools=' + (Array.isArray(pools) ? pools.length : 0));
-        return Array.isArray(pools) ? pools : [];
-      })
-      .catch(function (e) {
-        dxMs = Math.round(performance.now() - start);
-        dxFailed = true;
-        logError('Dexscreener', e && e.message ? e.message : 'Failed to fetch', e, 'fetchDexscreenerPools');
-        return [];
-      });
-  })();
+  var dxPromise = config.dexscreenerChainId
+    ? (function () {
+      var start = performance.now();
+      return fetchDexscreenerPools(config.dexscreenerChainId, address)
+        .then(function (pools) {
+          dxMs = Math.round(performance.now() - start);
+          debugLog(debug, 'Dexscreener', dxMs + 'ms, pools=' + (Array.isArray(pools) ? pools.length : 0));
+          return Array.isArray(pools) ? pools : [];
+        })
+        .catch(function (e) {
+          dxMs = Math.round(performance.now() - start);
+          dxFailed = true;
+          logError('Dexscreener', e && e.message ? e.message : 'Failed to fetch', e, 'fetchDexscreenerPools');
+          return [];
+        });
+    })()
+    : Promise.resolve([]);
 
   try {
     var results = await Promise.all([gtPromise, dxPromise]);

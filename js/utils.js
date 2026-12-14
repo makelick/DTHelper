@@ -44,7 +44,8 @@ function toHumanDex(dexId) {
 function normAddr(id) {
   if (!id) return '';
   const s = String(id);
-  const i = s.indexOf('_');
+  // GeckoTerminal ids are "<network>_<address>" and network ids can contain "_" (polygon_pos).
+  const i = s.lastIndexOf('_');
   return i >= 0 ? s.slice(i + 1).toLowerCase() : s.toLowerCase();
 }
 

@@ -141,6 +141,7 @@ async function fetchGeckoTerminalPools(network, tokenAddress) {
 }
 
 async function fetchDexscreenerPools(chainId, tokenAddress) {
+  if (!chainId) return [];
   const url = `${DEXSCREENER_BASE}/token-pairs/v1/${chainId}/${tokenAddress}`;
   var res;
   try {
@@ -156,8 +157,8 @@ async function fetchDexscreenerPools(chainId, tokenAddress) {
   const pairs = JSON.parse(res.body);
   if (!Array.isArray(pairs)) return [];
 
+  // The API does not order pairs by liquidity: sort the whole list before keeping the top pools.
   return pairs
-    .slice(0, MAX_POOLS * 2)
     .map((p) => {
       const base = p.baseToken?.symbol ?? '—';
       const quote = p.quoteToken?.symbol ?? '—';
