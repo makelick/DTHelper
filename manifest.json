@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "DT Helper",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "Liquidity pools, 24h volume/trades and token taxes (honeypot.is, GoPlus) on Etherscan-style explorers and Solscan token pages.",
     "homepage_url": "https://github.com/makelick/DTHelper",
     "icons": {
@@ -33,7 +33,8 @@
         "https://www.geckoterminal.com/*",
         "https://api.dexscreener.com/*",
         "https://api.honeypot.is/*",
-        "https://api.gopluslabs.io/*"
+        "https://api.gopluslabs.io/*",
+        "https://api.hyperliquid.xyz/*"
     ],
     "background": {
         "service_worker": "js/background.js"

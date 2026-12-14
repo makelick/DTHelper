@@ -190,6 +190,34 @@
   letter-spacing: 0.02em;
 }
 
+/* Hyperliquid spot badge, in Hyperliquid's own colours so it reads the same on light and dark pages. */
+.dthelper-hl-badge,
+.dthelper-hl-badge:visited {
+  margin-right: auto;
+  padding: 1px 7px;
+  border: 1px solid #50d2c1;
+  border-radius: 10px;
+  background: #072723;
+  color: #97fce4;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dthelper-hl-badge:hover {
+  color: #ffffff;
+  border-color: #97fce4;
+  text-decoration: none;
+}
+
+.dthelper-hl-badge--inactive {
+  opacity: 0.55;
+}
+
 .dthelper-collapse-btn {
   flex-shrink: 0;
   width: 22px;

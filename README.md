@@ -36,6 +36,8 @@ On **token pages** (e.g. `etherscan.io/token/0x...` or `solscan.io/token/<addres
 
 Pools with no volume and no trades in the last 24h are dimmed.
 
+On **HyperEVM** token pages an **HL Spot** badge appears next to the panel title when the token can be moved to HyperCore and traded on [Hyperliquid](https://app.hyperliquid.xyz/) spot, even if it has little or no DEX liquidity. The match is exact: the token's contract must be the one Hyperliquid links to a spot token (`evmContract` in the `spotMetaAndAssetCtxs` info response), and the token must have a spot market. Hover for the Hyperliquid ticker and 24h volume per pair; click to open the market. The badge is dimmed when there were no trades in the last 24h.
+
 On EVM token pages a compact **tax row** is added under the token contract address (in the "Other Info" card): buy / sell / transfer tax and a HONEYPOT badge when flagged. Hover the source icon for details (flags, simulated pair).
 
 - **Ethereum, BSC, Base**: [honeypot.is](https://honeypot.is/) simulation. If the default pool fails to simulate, the next three most liquid pools are tried.
@@ -58,4 +60,4 @@ Data is loaded automatically when you open a token page. Up to 10 of the largest
 
 ## Permissions
 
-- **Host permissions** only for the block explorer domains listed above and for `api.geckoterminal.com`, `api.dexscreener.com`, `api.honeypot.is` and `api.gopluslabs.io` (to fetch pool and tax data). No other permissions are requested.
+- **Host permissions** only for the block explorer domains listed above and for `api.geckoterminal.com`, `api.dexscreener.com`, `api.honeypot.is`, `api.gopluslabs.io` (to fetch pool and tax data) and `api.hyperliquid.xyz` (to fetch the public Hyperliquid spot token list on HyperEVM pages). No other permissions are requested.

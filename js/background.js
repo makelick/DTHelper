@@ -10,6 +10,7 @@ chrome.runtime.onMessage.addListener(function (msg, _sender, sendResponse) {
   fetch(url, {
     method: options.method || 'GET',
     headers: options.headers || {},
+    body: options.body,
     credentials: options.credentials || 'omit',
   })
     .then(function (res) {

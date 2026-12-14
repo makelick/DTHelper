@@ -73,6 +73,7 @@ function createPanelElement(pools, loading, error, tokenAddress, chainTheme, sta
   if (startCollapsed) root.classList.add('dthelper-collapsed');
   titleRow.appendChild(title);
   titleRow.appendChild(collapseBtn);
+  appendHyperliquidBadge(titleRow, tokenAddress);
 
   const content = document.createElement('div');
   content.className = 'dthelper-content';
@@ -163,6 +164,39 @@ function createPanelElement(pools, loading, error, tokenAddress, chainTheme, sta
   root.appendChild(titleRow);
   root.appendChild(content);
   return root;
+}
+
+// Hyperliquid spot token for the token on this page, set once the lookup returns.
+// The pools panel is re-created while loading, so the badge is re-added from here.
+var hyperliquidSpot = null;
+
+function setHyperliquidSpot(tokenAddress, info) {
+  hyperliquidSpot = info ? { address: String(tokenAddress || '').toLowerCase(), info: info } : null;
+  const panel = document.getElementById(POOL_ID);
+  const titleRow = panel ? panel.querySelector('.dthelper-title-row') : null;
+  if (titleRow) appendHyperliquidBadge(titleRow, tokenAddress);
+}
+
+function appendHyperliquidBadge(titleRow, tokenAddress) {
+  if (!titleRow || titleRow.querySelector('.dthelper-hl-badge')) return;
+  if (!hyperliquidSpot || hyperliquidSpot.address !== String(tokenAddress || '').toLowerCase()) return;
+  const info = hyperliquidSpot.info;
+  const lines = ['Tradable on Hyperliquid Spot as ' + info.name + (info.fullName && info.fullName !== info.name ? ' (' + info.fullName + ')' : '')];
+  info.pairs.slice(0, 3).forEach(function (p) {
+    lines.push(p.name + ': ' + (p.volume24h > 0 ? formatUsd(p.volume24h) + ' 24h volume' : 'no trades in 24h'));
+  });
+  lines.push('Move it from HyperEVM to HyperCore spot to trade');
+
+  const badge = document.createElement('a');
+  badge.className = 'dthelper-hl-badge' + (info.volume24h > 0 ? '' : ' dthelper-hl-badge--inactive');
+  badge.href = info.url;
+  badge.target = '_blank';
+  badge.rel = 'noopener';
+  badge.title = lines.join('\n');
+  badge.textContent = 'HL Spot';
+  const title = titleRow.querySelector('.dthelper-title');
+  if (title) title.insertAdjacentElement('afterend', badge);
+  else titleRow.insertBefore(badge, titleRow.firstChild);
 }
 
 function findSolscanTitleBlock() {

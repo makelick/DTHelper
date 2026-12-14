@@ -3,7 +3,7 @@
 function extensionFetch(url, options) {
   return new Promise(function (resolve, reject) {
     chrome.runtime.sendMessage(
-      { type: 'fetch', url: url, options: { method: options.method || 'GET', headers: options.headers || {} } },
+      { type: 'fetch', url: url, options: { method: options.method || 'GET', headers: options.headers || {}, body: options.body } },
       function (response) {
         if (chrome.runtime.lastError) {
           reject(new TypeError('Failed to fetch'));
@@ -335,4 +335,64 @@ async function fetchGoPlus(chainId, tokenAddress) {
     pairName: '',
     tokenSymbol: t.token_symbol ? String(t.token_symbol) : '',
   };
+}
+
+// Finds the Hyperliquid spot token linked to a HyperEVM contract.
+// json is the spotMetaAndAssetCtxs response: [spotMeta, assetCtxs].
+// Matches on the exact evmContract address only; returns null when the
+// contract is not linked or the token has no spot market.
+function findHyperliquidSpotToken(json, evmAddress) {
+  const meta = Array.isArray(json) ? json[0] : null;
+  const ctxs = Array.isArray(json) && Array.isArray(json[1]) ? json[1] : [];
+  if (!meta || !Array.isArray(meta.tokens) || !Array.isArray(meta.universe)) return null;
+  const addr = String(evmAddress || '').toLowerCase();
+  if (!addr) return null;
+  const token = meta.tokens.find(function (t) {
+    return t && t.evmContract && String(t.evmContract.address || '').toLowerCase() === addr;
+  });
+  if (!token) return null;
+
+  const nameByIndex = new Map();
+  meta.tokens.forEach(function (t) { if (t) nameByIndex.set(t.index, t.name); });
+  const volumeByCoin = new Map();
+  ctxs.forEach(function (c) { if (c && c.coin) volumeByCoin.set(c.coin, parseFloat(c.dayNtlVlm) || 0); });
+
+  const pairs = meta.universe
+    .filter(function (u) { return u && Array.isArray(u.tokens) && u.tokens.indexOf(token.index) !== -1; })
+    .map(function (u) {
+      return {
+        name: (nameByIndex.get(u.tokens[0]) || '?') + '/' + (nameByIndex.get(u.tokens[1]) || '?'),
+        isBase: u.tokens[0] === token.index,
+        isUsdcQuote: u.tokens[0] === token.index && u.tokens[1] === HYPERLIQUID_USDC_INDEX,
+        volume24h: volumeByCoin.get(u.name) || 0,
+      };
+    })
+    .sort(function (a, b) { return (b.isBase - a.isBase) || (b.volume24h - a.volume24h); });
+  if (!pairs.length) return null;
+
+  const hasUsdcPair = pairs.some(function (p) { return p.isUsdcQuote; });
+  return {
+    name: token.name,
+    fullName: token.fullName || '',
+    tokenId: token.tokenId,
+    pairs: pairs,
+    volume24h: pairs.reduce(function (s, p) { return s + p.volume24h; }, 0),
+    // The app opens a token's USDC market from its token id; without one, fall back to the token page.
+    url: hasUsdcPair
+      ? HYPERLIQUID_APP + '/trade/' + encodeURIComponent(token.tokenId)
+      : HYPERLIQUID_APP + '/explorer/token/' + encodeURIComponent(token.tokenId),
+  };
+}
+
+async function fetchHyperliquidSpotToken(evmAddress) {
+  const res = await extensionFetch(HYPERLIQUID_INFO_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'spotMetaAndAssetCtxs' }),
+  });
+  if (!res.ok) {
+    logError('Hyperliquid', 'Response not ok', null, HYPERLIQUID_INFO_URL, res.status);
+    throw new Error('HTTP ' + res.status);
+  }
+  return findHyperliquidSpotToken(JSON.parse(res.body), evmAddress);
 }

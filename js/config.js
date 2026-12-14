@@ -101,6 +101,7 @@ const SCANNER_CONFIG = {
   'hyperevmscan.io': {
     geckoNetwork: 'hyperevm',
     dexscreenerChainId: 'hyperevm',
+    hyperliquidSpot: true,
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     theme: 'hyperevm',
   },

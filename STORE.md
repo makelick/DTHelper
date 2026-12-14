@@ -28,6 +28,9 @@ Under the token contract address it adds a compact row with buy / sell / transfe
 - Ethereum, BSC, Base: honeypot.is simulation (retries on other pools if the default one fails)
 - Arbitrum, Polygon, Optimism, Avalanche, Gnosis, Unichain, Sonic, Berachain, Robinhood Chain, Arc: GoPlus token security data
 
+HYPERLIQUID SPOT
+On HyperEVM token pages an "HL Spot" badge shows when the token can be moved to HyperCore and traded on Hyperliquid spot, even if it has little DEX liquidity. Matched by the exact contract address Hyperliquid links to the spot token; hover for 24h volume, click to open the market.
+
 BRIDGE LOOKUP
 On transaction pages it adds "Search at" buttons that open the same hash on LayerZero Scan, Wormholescan, Axelarscan, deBridge and Hyperlane explorer.
 
@@ -35,10 +38,10 @@ SUPPORTED EXPLORERS
 Etherscan, BscScan, PolygonScan, BaseScan, Arbiscan, SnowScan, Optimistic Etherscan, Uniscan, Berascan, GnosisScan, SonicScan, HyperEVM Scan, RobinScan (robin.etherscan.io), Arc (arc.etherscan.io) and Solscan.
 
 PRIVACY
-No accounts, no tracking. The extension only sends the token address from the page URL to public APIs (GeckoTerminal, Dexscreener, honeypot.is, GoPlus) and keeps its three settings in local browser storage. Source code: https://github.com/makelick/DTHelper
+No accounts, no tracking. The extension only sends the token address from the page URL to public APIs (GeckoTerminal, Dexscreener, honeypot.is, GoPlus), downloads Hyperliquid's public spot token list on HyperEVM pages, and keeps its three settings in local browser storage. Source code: https://github.com/makelick/DTHelper
 
 ## Single purpose (Privacy practices tab)
-Show liquidity pool, trading activity and token tax data for the token displayed on a block explorer token page.
+Show liquidity pool, trading activity and token tax data (and, on HyperEVM, whether the token trades on Hyperliquid spot) for the token displayed on a block explorer token page.
 
 ## Permission justifications (Privacy practices tab)
 
@@ -50,6 +53,9 @@ Needed to run the content script that reads the token address from the page URL 
 
 Host permissions - api.geckoterminal.com, www.geckoterminal.com, api.dexscreener.com, api.honeypot.is, api.gopluslabs.io
 Needed to fetch pool liquidity/volume/trade data and token tax data for the token address shown on the page. Requests are sent from the extension's service worker without cookies.
+
+Host permission - api.hyperliquid.xyz
+Needed on HyperEVM token pages to download Hyperliquid's public spot token list, which is matched locally against the token address to show the "HL Spot" badge. Sent from the service worker without cookies; the token address is not sent.
 
 Remote code
 No. All code is packaged in the extension. Only JSON data and image files are fetched from remote hosts.

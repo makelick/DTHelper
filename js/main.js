@@ -144,6 +144,16 @@ async function loadAndShowHoneypot(ctx) {
   injectHoneypotPanel(createHoneypotPanelElement(result, false, error, chainTheme, provider));
 }
 
+async function loadAndShowHyperliquidSpot(ctx) {
+  const { address, config } = ctx;
+  if (!config.hyperliquidSpot) return;
+  try {
+    setHyperliquidSpot(address, await fetchHyperliquidSpotToken(address));
+  } catch (e) {
+    logError('Hyperliquid', e && e.message ? e.message : 'Failed to fetch', e, 'fetchHyperliquidSpotToken');
+  }
+}
+
 function removeInjectedPanel() {
   var wrapper = document.getElementById(WRAPPER_ID);
   if (wrapper) wrapper.remove();
@@ -165,6 +175,7 @@ function run() {
     ensureInsertionPoint(function () {
       loadAndShowPools(ctx);
       loadAndShowHoneypot(ctx);
+      loadAndShowHyperliquidSpot(ctx);
     });
   });
 }
