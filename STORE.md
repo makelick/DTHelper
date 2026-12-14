@@ -27,16 +27,16 @@ On every token page it shows the largest pools for that token, merged from Gecko
 TOKEN TAXES
 Under the token contract address it adds a compact row with buy / sell / transfer tax and a HONEYPOT warning:
 - Ethereum, BSC, Base: honeypot.is simulation (retries on other pools if the default one fails)
-- Arbitrum, Polygon, Optimism, Avalanche, Gnosis, Unichain, Sonic, Berachain, Robinhood Chain, Arc: GoPlus token security data
+- Other EVM chains: GoPlus token security data
 
 HYPERLIQUID SPOT
 On HyperEVM token pages an "HL Spot" badge shows when the token can be moved to HyperCore and traded on Hyperliquid spot, even if it has little DEX liquidity. Matched by the exact contract address Hyperliquid links to the spot token; hover for 24h volume, click to open the market.
 
 BRIDGE LOOKUP
-On transaction pages it adds "Search at" buttons that open the same hash on LayerZero Scan, Wormholescan, Chainlink CCIP Explorer, Axelarscan, deBridge and Hyperlane explorer.
+On transaction pages it adds a row of small buttons that open the same transaction hash in the explorers of the major cross-chain bridge protocols, so you can follow a transfer to the other chain without copying the hash.
 
 SUPPORTED EXPLORERS
-Etherscan, BscScan, PolygonScan, BaseScan, Arbiscan, SnowScan, Optimistic Etherscan, Uniscan, Berascan, GnosisScan, SonicScan, HyperEVM Scan, RobinScan (robin.etherscan.io), Arc (arc.etherscan.io) and Solscan.
+Etherscan and the Etherscan-built explorers of 13 other EVM chains, plus Solscan. The full list is on the GitHub page linked below.
 
 PRIVACY
 No accounts, no tracking. The extension only sends the token address from the page URL to public APIs (GeckoTerminal, Dexscreener, honeypot.is, GoPlus), downloads Hyperliquid's public spot token list on HyperEVM pages, and keeps its three settings in local browser storage. Source code: https://github.com/makelick/DTHelper
