@@ -159,4 +159,6 @@ const BRIDGE_SCANNERS = [
   { id: 'axelar', name: 'Axelar', url: function (h) { return 'https://axelarscan.io/gmp/' + encodeURIComponent(h.replace(/^0x/, '').toUpperCase()); }, logo: 'icons/axelar.ico' },
   { id: 'debridge', name: 'deBridge', url: function (h) { return 'https://app.debridge.com/messages?s=' + encodeURIComponent(h); }, logo: 'icons/debridge.ico' },
   { id: 'hyperlane', name: 'Hyperlane', url: function (h) { return 'https://explorer.hyperlane.xyz/?search=' + encodeURIComponent(h); }, logo: 'icons/hyperlane.png' },
+  // Lists the CCIP messages sent or delivered by this transaction (source or destination hash, EVM or Solana).
+  { id: 'ccip', name: 'Chainlink CCIP', url: function (h) { return 'https://ccip.chain.link/tx/' + encodeURIComponent(h); }, logo: 'icons/ccip.png' },
 ];
