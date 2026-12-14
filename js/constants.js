@@ -10,6 +10,13 @@ const MAX_POOLS = 5;
 const POOL_ID = 'dthelper-liquidity-panel';
 const HONEYPOT_ID = 'dthelper-honeypot-panel';
 const HONEYPOT_FALLBACK_PAIRS = 3;
+// A rate-limited pool source is asked again after 2s, 3s, 4s, then every 5s (plus up to 1s jitter),
+// so its pools show as soon as it answers again; it gives up after RATE_LIMIT_MAX_WAIT_MS.
+const RATE_LIMIT_FIRST_DELAY_MS = 2000;
+const RATE_LIMIT_MAX_DELAY_MS = 5000;
+const RATE_LIMIT_MAX_WAIT_MS = 90000;
+// Any other failure of a pool source is retried once after this pause.
+const ERROR_RETRY_DELAY_MS = 2000;
 const GOPLUS_BASE = 'https://api.gopluslabs.io/api/v1';
 const GOPLUS_FAVICON = chrome.runtime.getURL('icons/goplus.png');
 const HYPERLIQUID_INFO_URL = 'https://api.hyperliquid.xyz/info';

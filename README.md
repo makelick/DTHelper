@@ -36,6 +36,8 @@ On **token pages** (e.g. `etherscan.io/token/0x...` or `solscan.io/token/<addres
 
 Pools with no volume and no trades in the last 24h are dimmed. Pools from both sources are merged by pool address. On Gnosis, pools come from GeckoTerminal only, because Dexscreener does not cover Gnosis.
 
+GeckoTerminal's free API allows only a few requests at a time, so opening several token pages at once can hit its rate limit. The panel then shows the other source's pools right away with a "retrying…" line, and asks the limited source again every few seconds (up to 90 s) so its pools appear as soon as it answers. If it still fails, the panel says so, with a **Retry** button that reloads just that source. GeckoTerminal's second request (token amounts) is only made for pools Dexscreener has no amounts for, to use less of the limit.
+
 On **HyperEVM** token pages an **HL Spot** badge appears next to the panel title when the token can be moved to HyperCore and traded on [Hyperliquid](https://app.hyperliquid.xyz/) spot, even if it has little or no DEX liquidity. The match is exact: the token's contract must be the one Hyperliquid links to a spot token (`evmContract` in the `spotMetaAndAssetCtxs` info response), and the token must have a spot market. Hover for the Hyperliquid ticker and 24h volume per pair; click to open the market. The badge is dimmed when there were no trades in the last 24h.
 
 On EVM token pages a compact **tax row** is added under the token contract address (in the "Other Info" card): buy / sell / transfer tax and a HONEYPOT badge when flagged. Hover the source icon for details (flags, simulated pair).

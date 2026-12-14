@@ -45,20 +45,42 @@ function mergePools(geckoPools, dexscreenerPools) {
   return Array.from(byKey.values()).sort((a, b) => b.liquidityUsd - a.liquidityUsd).slice(0, MAX_POOLS);
 }
 
+// Addresses of shown GeckoTerminal pools that still have no token amounts: Dexscreener gave none for them.
+// Only these need GeckoTerminal's second request, which saves its tight rate limit.
+function poolsMissingAmounts(merged) {
+  return merged
+    .filter((p) => (p.sources || []).includes('geckoterminal') && p.baseAmount === '—' && p.quoteAmount === '—')
+    .map((p) => p.poolAddress);
+}
+
+function applyGeckoComposition(geckoPools, byAddress) {
+  geckoPools.forEach((p) => {
+    const c = byAddress.get((p.poolAddress || '').toLowerCase());
+    if (c) {
+      p.baseAmount = c.baseAmount;
+      p.quoteAmount = c.quoteAmount;
+    }
+  });
+}
+
 const geckoInvalidCache = new Map();
 
 async function checkGeckoPoolPageReachable(url) {
   if (!url || typeof url !== 'string') return true;
   const cached = geckoInvalidCache.get(url);
   if (cached !== undefined) return !cached;
+  // Only a missing page counts as invalid. A rate limit or network error says nothing about
+  // the pool, so it is not marked and not cached (the next panel checks again).
   try {
     const res = await extensionFetch(url, { method: 'HEAD' });
-    const invalid = !res.ok;
-    geckoInvalidCache.set(url, invalid);
-    return !invalid;
+    if (res.ok || res.status === 404 || res.status === 410) {
+      const invalid = !res.ok;
+      geckoInvalidCache.set(url, invalid);
+      return !invalid;
+    }
+    return true;
   } catch (_) {
-    geckoInvalidCache.set(url, true);
-    return false;
+    return true;
   }
 }
 

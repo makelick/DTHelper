@@ -19,23 +19,43 @@ function extensionFetch(url, options) {
   });
 }
 
+const GECKO_HEADERS = { Accept: 'application/json;version=20230203' };
+
+// Error from a pool source. rateLimited: the API answered 429 and will answer again shortly.
+function poolSourceError(source, status, message) {
+  const e = new Error(message || (status === 429 ? 'Rate limit' : status ? 'HTTP ' + status : 'Failed to fetch'));
+  e.source = source;
+  e.status = status || 0;
+  e.rateLimited = status === 429;
+  return e;
+}
+
+// The token's top pools from GeckoTerminal, without token amounts (see fetchGeckoTerminalComposition).
+// Throws poolSourceError when the list cannot be loaded.
 async function fetchGeckoTerminalPools(network, tokenAddress) {
   if (!network) return [];
   const listUrl = `${Gecko_BASE}/networks/${network}/tokens/${tokenAddress}/pools`;
   var res;
   try {
-    res = await extensionFetch(listUrl, {
-      headers: { Accept: 'application/json;version=20230203' },
-    });
+    res = await extensionFetch(listUrl, { headers: GECKO_HEADERS });
   } catch (e) {
     logError('GeckoTerminal', 'List fetch failed', e, listUrl);
-    return [];
+    throw poolSourceError('GeckoTerminal', 0);
   }
+  // 404: GeckoTerminal does not know the token, so it has no pools for it.
+  if (res.status === 404) return [];
   if (!res.ok) {
-    logError('GeckoTerminal', 'List response not ok', null, listUrl, res.status);
-    return [];
+    // A 429 is retried by requestWithRetry, which logs it if the source stays limited.
+    if (res.status !== 429) logError('GeckoTerminal', 'List response not ok', null, listUrl, res.status);
+    throw poolSourceError('GeckoTerminal', res.status);
   }
-  const json = JSON.parse(res.body);
+  var json;
+  try {
+    json = JSON.parse(res.body);
+  } catch (e) {
+    logError('GeckoTerminal', 'List response is not JSON', e, listUrl);
+    throw poolSourceError('GeckoTerminal', res.status, 'Invalid response');
+  }
   const data = json.data || [];
   const included = json.included || [];
 
@@ -45,59 +65,7 @@ async function fetchGeckoTerminalPools(network, tokenAddress) {
       tokenMap.set(inc.id, inc.attributes?.symbol || inc.attributes?.address || '—');
   });
 
-  const listPools = data.slice(0, MAX_POOLS);
-  const addresses = listPools.map((p) => (p.attributes || {}).address).filter(Boolean);
-  const compositionByAddress = new Map();
-  const headers = { Accept: 'application/json;version=20230203' };
-
-  function setCompositionFromMultiData(multiData) {
-    (multiData || []).forEach((pool) => {
-      const att = pool.attributes || {};
-      const addr = (att.address || '').toLowerCase();
-      if (!addr) return;
-      const baseBal = att.base_token_balance != null ? parseFloat(att.base_token_balance) : NaN;
-      const quoteBal = att.quote_token_balance != null ? parseFloat(att.quote_token_balance) : NaN;
-      compositionByAddress.set(addr, {
-        baseAmount: Number.isNaN(baseBal) ? '—' : formatNumber(baseBal),
-        quoteAmount: Number.isNaN(quoteBal) ? '—' : formatNumber(quoteBal),
-      });
-    });
-  }
-
-  if (addresses.length > 0) {
-    try {
-      var batchUrl = `${Gecko_BASE}/networks/${network}/pools/multi/${addresses.join(',')}?include_composition=true`;
-      var batchRes = await extensionFetch(batchUrl, { headers });
-      if (batchRes.ok) {
-        var batchJson = JSON.parse(batchRes.body);
-        setCompositionFromMultiData(batchJson.data);
-      } else {
-        logError('GeckoTerminal', 'Batch multi failed, falling back to individual', null, batchUrl, batchRes.status);
-      }
-      var missing = addresses.filter(function (a) {
-        return !compositionByAddress.has((a || '').toLowerCase());
-      });
-      for (var i = 0; i < missing.length; i++) {
-        try {
-          var oneUrl = `${Gecko_BASE}/networks/${network}/pools/multi/${encodeURIComponent(missing[i])}?include_composition=true`;
-          var oneRes = await extensionFetch(oneUrl, { headers });
-          if (oneRes.ok) {
-            var oneJson = JSON.parse(oneRes.body);
-            setCompositionFromMultiData(oneJson.data);
-          } else {
-            logError('GeckoTerminal', 'Individual multi failed for pool ' + (i + 1), null, oneUrl, oneRes.status);
-          }
-        } catch (e) {
-          logError('GeckoTerminal', 'Individual multi exception for pool ' + (i + 1), e, oneUrl);
-        }
-        if (i < missing.length - 1) await new Promise(function (r) { setTimeout(r, 100); });
-      }
-    } catch (e) {
-      logError('GeckoTerminal', 'Batch multi exception', e, batchUrl);
-    }
-  }
-
-  return listPools.map((p) => {
+  return data.slice(0, MAX_POOLS).map((p) => {
     const att = p.attributes || {};
     const name = att.name || '';
     const rel = p.relationships || {};
@@ -114,8 +82,6 @@ async function fetchGeckoTerminalPools(network, tokenAddress) {
     const baseId = rel.base_token?.data?.id;
     const quoteId = rel.quote_token?.data?.id;
     const reserveUsd = parseFloat(att.reserve_in_usd) || 0;
-    const addr = (att.address || '').toLowerCase();
-    const composition = compositionByAddress.get(addr) || { baseAmount: '—', quoteAmount: '—' };
     const vol = att.volume_usd || {};
     const tx24 = (att.transactions || {}).h24 || {};
     return {
@@ -129,8 +95,8 @@ async function fetchGeckoTerminalPools(network, tokenAddress) {
       quoteSymbol: quoteSym,
       baseAddress: baseId ? normAddr(baseId) : '',
       quoteAddress: quoteId ? normAddr(quoteId) : '',
-      baseAmount: composition.baseAmount,
-      quoteAmount: composition.quoteAmount,
+      baseAmount: '—',
+      quoteAmount: '—',
       dex: dexId || '—',
       url: `https://www.geckoterminal.com/${network}/pools/${att.address}`,
       geckoUrl: `https://www.geckoterminal.com/${network}/pools/${att.address}`,
@@ -140,6 +106,60 @@ async function fetchGeckoTerminalPools(network, tokenAddress) {
   });
 }
 
+// Token amounts of the given GeckoTerminal pools: Map of lowercase pool address -> { baseAmount, quoteAmount }.
+// Best effort, never throws. On a rate limit it stops at once: asking pool by pool would only be refused too.
+async function fetchGeckoTerminalComposition(network, poolAddresses) {
+  const byAddress = new Map();
+  const addresses = (poolAddresses || []).filter(Boolean);
+  if (!network || !addresses.length) return byAddress;
+
+  function add(multiData) {
+    (multiData || []).forEach((pool) => {
+      const att = pool.attributes || {};
+      const addr = (att.address || '').toLowerCase();
+      if (!addr) return;
+      const baseBal = att.base_token_balance != null ? parseFloat(att.base_token_balance) : NaN;
+      const quoteBal = att.quote_token_balance != null ? parseFloat(att.quote_token_balance) : NaN;
+      byAddress.set(addr, {
+        baseAmount: Number.isNaN(baseBal) ? '—' : formatNumber(baseBal),
+        quoteAmount: Number.isNaN(quoteBal) ? '—' : formatNumber(quoteBal),
+      });
+    });
+  }
+
+  const batchUrl = `${Gecko_BASE}/networks/${network}/pools/multi/${addresses.join(',')}?include_composition=true`;
+  try {
+    const batchRes = await extensionFetch(batchUrl, { headers: GECKO_HEADERS });
+    if (batchRes.ok) add(JSON.parse(batchRes.body).data);
+    else {
+      logError('GeckoTerminal', 'Batch multi failed', null, batchUrl, batchRes.status);
+      if (batchRes.status === 429) return byAddress;
+    }
+  } catch (e) {
+    logError('GeckoTerminal', 'Batch multi exception', e, batchUrl);
+    return byAddress;
+  }
+
+  // Pools the batch did not return: ask one by one.
+  const missing = addresses.filter((a) => !byAddress.has(a.toLowerCase()));
+  for (var i = 0; i < missing.length; i++) {
+    var oneUrl = `${Gecko_BASE}/networks/${network}/pools/multi/${encodeURIComponent(missing[i])}?include_composition=true`;
+    try {
+      var oneRes = await extensionFetch(oneUrl, { headers: GECKO_HEADERS });
+      if (oneRes.ok) add(JSON.parse(oneRes.body).data);
+      else {
+        logError('GeckoTerminal', 'Individual multi failed for pool ' + (i + 1), null, oneUrl, oneRes.status);
+        if (oneRes.status === 429) break;
+      }
+    } catch (e) {
+      logError('GeckoTerminal', 'Individual multi exception for pool ' + (i + 1), e, oneUrl);
+    }
+    if (i < missing.length - 1) await new Promise(function (r) { setTimeout(r, 100); });
+  }
+  return byAddress;
+}
+
+// Throws poolSourceError when the pairs cannot be loaded.
 async function fetchDexscreenerPools(chainId, tokenAddress) {
   if (!chainId) return [];
   const url = `${DEXSCREENER_BASE}/token-pairs/v1/${chainId}/${tokenAddress}`;
@@ -148,16 +168,24 @@ async function fetchDexscreenerPools(chainId, tokenAddress) {
     res = await extensionFetch(url, {});
   } catch (e) {
     logError('Dexscreener', 'Fetch failed', e, url);
-    return [];
+    throw poolSourceError('Dexscreener', 0);
   }
   if (!res.ok) {
-    logError('Dexscreener', 'Response not ok', null, url, res.status);
-    return [];
+    // A 429 is retried by requestWithRetry, which logs it if the source stays limited.
+    if (res.status !== 429) logError('Dexscreener', 'Response not ok', null, url, res.status);
+    throw poolSourceError('Dexscreener', res.status);
   }
-  const pairs = JSON.parse(res.body);
+  var pairs;
+  try {
+    pairs = JSON.parse(res.body);
+  } catch (e) {
+    logError('Dexscreener', 'Response is not JSON', e, url);
+    throw poolSourceError('Dexscreener', res.status, 'Invalid response');
+  }
   if (!Array.isArray(pairs)) return [];
 
-  // The API does not order pairs by liquidity: sort the whole list before keeping the top pools.
+  // All pairs, largest first (the API does not order them by liquidity). mergePools keeps the top
+  // pools; the rest still tell which GeckoTerminal pools Dexscreener has token amounts for.
   return pairs
     .map((p) => {
       const base = p.baseToken?.symbol ?? '—';
@@ -190,8 +218,7 @@ async function fetchDexscreenerPools(chainId, tokenAddress) {
         sources: ['dexscreener'],
       };
     })
-    .sort((a, b) => b.liquidityUsd - a.liquidityUsd)
-    .slice(0, MAX_POOLS);
+    .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
 }
 
 function parseHoneypotResponse(json) {

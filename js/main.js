@@ -20,91 +20,169 @@ function getExpandedDefault(cb) {
   }
 }
 
+// Bumped on every new pools load and when the panel is removed, so the retries of an older
+// token page (Solscan navigates without reloading) stop and never draw into the new panel.
+var poolLoadSeq = 0;
+
+function sleep(ms) {
+  return new Promise(function (r) { setTimeout(r, ms); });
+}
+
+// Runs request() until it succeeds. A rate-limited source is asked again after short, growing
+// pauses (see RATE_LIMIT_* in constants.js), so its pools show as soon as it answers again;
+// refused requests do not lengthen GeckoTerminal's block. Any other failure is retried once.
+// Throws the last error, or stops early when isCurrent() turns false.
+async function requestWithRetry(request, isCurrent, onRateLimited) {
+  const started = Date.now();
+  var refused = 0;
+  var otherRetried = false;
+  for (;;) {
+    try {
+      return await request();
+    } catch (e) {
+      if (!isCurrent()) throw e;
+      if (e && e.rateLimited) {
+        if (Date.now() - started >= RATE_LIMIT_MAX_WAIT_MS) throw e;
+        if (refused === 0 && onRateLimited) onRateLimited();
+        await sleep(Math.min(RATE_LIMIT_FIRST_DELAY_MS + refused * 1000, RATE_LIMIT_MAX_DELAY_MS) + Math.random() * 1000);
+        refused++;
+      } else {
+        if (otherRetried) throw e;
+        otherRetried = true;
+        await sleep(ERROR_RETRY_DELAY_MS);
+      }
+      if (!isCurrent()) throw e;
+    }
+  }
+}
+
+// Draws the pools panel, keeping the collapsed state the user left it in.
+function showPoolsPanel(pools, notices, address, chainTheme, isCurrent) {
+  function build(collapsed) {
+    if (!isCurrent()) return;
+    const existing = document.getElementById(POOL_ID);
+    const panel = createPanelElement(pools, false, null, address, chainTheme, collapsed, notices);
+    if (collapsed && existing && existing.style.width) panel.style.width = existing.style.width;
+    const uncachedGeckoUrls = applyGeckoInvalidCache(pools);
+    injectPanel(panel);
+    runBackgroundGeckoValidation(uncachedGeckoUrls);
+  }
+  const existing = document.getElementById(POOL_ID);
+  if (existing) build(existing.classList.contains('dthelper-collapsed'));
+  else getExpandedDefault(function (expanded) { build(!expanded); });
+}
+
+function poolSourceNotice(s, retry) {
+  if (s.status === 'waiting') return { kind: 'waiting', text: s.name + ' is rate-limiting requests, retrying…' };
+  if (s.status === 'retrying') return { kind: 'waiting', text: 'Retrying ' + s.name + '…' };
+  if (s.status !== 'failed') return null;
+  const text = s.error && s.error.rateLimited
+    ? s.name + ' rate limit reached, its pools are not shown.'
+    : 'Could not load ' + s.name + ' pools.';
+  return { kind: 'failed', text: text, onRetry: retry };
+}
+
 async function loadAndShowPools(ctx) {
   const { address, config } = ctx;
+  const seq = ++poolLoadSeq;
+  const isCurrent = function () { return seq === poolLoadSeq; };
   const chainTheme = config.theme || 'default';
   const host = window.location.hostname || '';
   const debug = await getDebugFlag().catch(function () { return false; });
   const t0 = performance.now();
   debugLog(debug, 'start', { host: host, token: address ? address.slice(0, 10) + '…' : '—' });
 
+  // status: off (chain not covered), loading (first request), waiting (rate-limited, retrying
+  // by itself), retrying (after the Retry button), ok, failed.
+  const gecko = { name: 'GeckoTerminal', status: config.geckoNetwork ? 'loading' : 'off', pools: [], error: null };
+  const dex = { name: 'Dexscreener', status: config.dexscreenerChainId ? 'loading' : 'off', pools: [], error: null };
+  var shown = false;
+  var reported = false;
+
   getExpandedDefault(function (expanded) {
-    const startCollapsed = !expanded;
-    const container = createPanelElement([], true, null, address, chainTheme, startCollapsed);
-    injectPanel(container);
+    if (!isCurrent() || shown) return;
+    injectPanel(createPanelElement([], true, null, address, chainTheme, !expanded));
   });
 
-  let geckoPools = [];
-  let dexscreenerPools = [];
-  let error = null;
-  var gtMs = 0;
-  var dxMs = 0;
-  var gtFailed = false;
-  var dxFailed = false;
-
-  var gtPromise = config.geckoNetwork
-    ? (function () {
-      var start = performance.now();
-      return fetchGeckoTerminalPools(config.geckoNetwork, address)
-        .then(function (pools) {
-          gtMs = Math.round(performance.now() - start);
-          debugLog(debug, 'GeckoTerminal', gtMs + 'ms, pools=' + (Array.isArray(pools) ? pools.length : 0));
-          return Array.isArray(pools) ? pools : [];
-        })
-        .catch(function (e) {
-          gtMs = Math.round(performance.now() - start);
-          gtFailed = true;
-          logError('GeckoTerminal', e && e.message ? e.message : 'Failed to fetch', e, 'fetchGeckoTerminalPools');
-          return [];
-        });
-    })()
-    : Promise.resolve([]);
-
-  var dxPromise = config.dexscreenerChainId
-    ? (function () {
-      var start = performance.now();
-      return fetchDexscreenerPools(config.dexscreenerChainId, address)
-        .then(function (pools) {
-          dxMs = Math.round(performance.now() - start);
-          debugLog(debug, 'Dexscreener', dxMs + 'ms, pools=' + (Array.isArray(pools) ? pools.length : 0));
-          return Array.isArray(pools) ? pools : [];
-        })
-        .catch(function (e) {
-          dxMs = Math.round(performance.now() - start);
-          dxFailed = true;
-          logError('Dexscreener', e && e.message ? e.message : 'Failed to fetch', e, 'fetchDexscreenerPools');
-          return [];
-        });
-    })()
-    : Promise.resolve([]);
-
-  try {
-    var results = await Promise.all([gtPromise, dxPromise]);
-    geckoPools = results[0] || [];
-    dexscreenerPools = results[1] || [];
-    if ((gtFailed || dxFailed) && !geckoPools.length && !dexscreenerPools.length) {
-      error = 'Failed to load pool data';
+  function render() {
+    if (!isCurrent()) return;
+    // The first panel waits for both first answers, so a fast source does not flash "No pools".
+    if (!shown && (gecko.status === 'loading' || dex.status === 'loading')) return;
+    shown = true;
+    const merged = mergePools(gecko.pools, dex.pools);
+    const notices = [
+      poolSourceNotice(gecko, function () { retrySource(gecko, loadGecko); }),
+      poolSourceNotice(dex, function () { retrySource(dex, loadDex); }),
+    ].filter(Boolean);
+    showPoolsPanel(merged, notices, address, chainTheme, isCurrent);
+    const failed = gecko.status === 'failed' || dex.status === 'failed';
+    if (!reported && (debug || failed) && gecko.status !== 'waiting' && dex.status !== 'waiting') {
+      reported = true;
+      console.log('[DTHelper] Report (copy for bug report):', 'host=' + host + ' token=' + (address ? address.slice(0, 12) + '…' : '—') +
+        ' gecko=' + gecko.status + (gecko.error ? '(' + gecko.error.message + ')' : '') +
+        ' dexscreener=' + dex.status + (dex.error ? '(' + dex.error.message + ')' : '') +
+        ' totalMs=' + Math.round(performance.now() - t0) + ' pools=' + merged.length);
     }
-  } catch (e) {
-    error = e && e.message ? e.message : 'Failed to load pool data';
-    logError('loadAndShowPools', error, e);
   }
 
-  var totalMs = Math.round(performance.now() - t0);
-  var merged = mergePools(geckoPools, dexscreenerPools);
-  var hasError = !!(gtFailed || dxFailed || error);
-  if (debug || hasError) {
-    var report = 'host=' + host + ' token=' + (address ? address.slice(0, 12) + '…' : '—') + ' gtMs=' + gtMs + ' dxMs=' + dxMs + ' totalMs=' + totalMs + ' pools=' + merged.length + (error ? ' error=' + String(error).replace(/\s+/g, ' ') : '');
-    console.log('[DTHelper] Report (copy for bug report):', report);
+  // Settles once Dexscreener's first request is answered (or refused), so GeckoTerminal knows
+  // which of its pools still need token amounts without waiting out Dexscreener's retries.
+  var dexAnswered;
+  const dexFirstAnswer = new Promise(function (r) { dexAnswered = r; });
+  if (dex.status === 'off') dexAnswered();
+
+  async function loadDex() {
+    try {
+      dex.pools = await requestWithRetry(
+        function () { return fetchDexscreenerPools(config.dexscreenerChainId, address); },
+        isCurrent,
+        function () { dex.status = 'waiting'; dexAnswered(); render(); }
+      );
+      dex.status = 'ok';
+      dex.error = null;
+      debugLog(debug, 'Dexscreener', 'pools=' + dex.pools.length);
+    } catch (e) {
+      dex.status = 'failed';
+      dex.error = e;
+      logError('Dexscreener', e && e.message ? e.message : 'Failed to fetch', null, 'fetchDexscreenerPools');
+    }
+    dexAnswered();
+    render();
   }
 
-  const uncachedGeckoUrls = applyGeckoInvalidCache(merged);
-  getExpandedDefault(function (expanded) {
-    const startCollapsed = !expanded;
-    const newPanel = createPanelElement(merged, false, error, address, chainTheme, startCollapsed);
-    injectPanel(newPanel);
-    runBackgroundGeckoValidation(uncachedGeckoUrls);
-  });
+  async function loadGecko() {
+    try {
+      const pools = await requestWithRetry(
+        function () { return fetchGeckoTerminalPools(config.geckoNetwork, address); },
+        isCurrent,
+        function () { gecko.status = 'waiting'; render(); }
+      );
+      await dexFirstAnswer;
+      if (!isCurrent()) return;
+      const missing = poolsMissingAmounts(mergePools(pools, dex.pools));
+      if (missing.length) applyGeckoComposition(pools, await fetchGeckoTerminalComposition(config.geckoNetwork, missing));
+      gecko.pools = pools;
+      gecko.status = 'ok';
+      gecko.error = null;
+      debugLog(debug, 'GeckoTerminal', 'pools=' + pools.length + ', amounts requested for ' + missing.length);
+    } catch (e) {
+      gecko.status = 'failed';
+      gecko.error = e;
+      logError('GeckoTerminal', e && e.message ? e.message : 'Failed to fetch', null, 'fetchGeckoTerminalPools');
+    }
+    render();
+  }
+
+  function retrySource(source, load) {
+    if (!isCurrent() || source.status !== 'failed') return;
+    source.status = 'retrying';
+    render();
+    load();
+  }
+
+  if (dex.status !== 'off') loadDex();
+  if (gecko.status !== 'off') loadGecko();
+  render();
 }
 
 function getTaxProvider(config, address) {
@@ -157,6 +235,7 @@ async function loadAndShowHyperliquidSpot(ctx) {
 }
 
 function removeInjectedPanel() {
+  poolLoadSeq++;
   var wrapper = document.getElementById(WRAPPER_ID);
   if (wrapper) wrapper.remove();
 }

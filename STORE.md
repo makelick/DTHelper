@@ -22,6 +22,7 @@ On every token page it shows the largest pools for that token, merged from Gecko
 - Total liquidity in USD and the amount of each token in the pool
 - 24h volume and 24h trades (buys / sells), so you can see at a glance whether a pool is actually active. Dead pools are dimmed.
 - Direct links to the pool on GeckoTerminal and Dexscreener
+- If GeckoTerminal or Dexscreener rate-limits requests (for example when you open many token pages at once), the other source's pools show right away and the limited one is retried automatically; if it still fails, a Retry button reloads just that source
 
 TOKEN TAXES
 Under the token contract address it adds a compact row with buy / sell / transfer tax and a HONEYPOT warning:

@@ -53,7 +53,37 @@ function buildPairAndComposition(p, tokenAddress) {
   return { pair, composition, compositionHtml };
 }
 
-function createPanelElement(pools, loading, error, tokenAddress, chainTheme, startCollapsed) {
+// notices: status lines of the pool sources, [{ kind: 'waiting' | 'failed', text, onRetry? }].
+function createPoolNotices(notices) {
+  const box = document.createElement('div');
+  box.className = 'dthelper-notices';
+  notices.forEach(function (n) {
+    const line = document.createElement('div');
+    line.className = 'dthelper-notice dthelper-notice--' + n.kind;
+    if (n.kind === 'waiting') {
+      const spinner = document.createElement('span');
+      spinner.className = 'dthelper-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      line.appendChild(spinner);
+    }
+    const text = document.createElement('span');
+    text.textContent = n.text;
+    line.appendChild(text);
+    if (n.onRetry) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dthelper-retry-btn';
+      btn.textContent = 'Retry';
+      btn.addEventListener('click', n.onRetry);
+      line.appendChild(btn);
+    }
+    box.appendChild(line);
+  });
+  return box;
+}
+
+function createPanelElement(pools, loading, error, tokenAddress, chainTheme, startCollapsed, notices) {
+  notices = notices || [];
   const root = document.createElement('div');
   root.id = POOL_ID;
   root.className = 'dthelper-panel';
@@ -83,7 +113,8 @@ function createPanelElement(pools, loading, error, tokenAddress, chainTheme, sta
   } else if (loading) {
     content.innerHTML = '<div class="dthelper-message dthelper-loading">Loading…</div>';
   } else if (!pools.length) {
-    content.innerHTML = '<div class="dthelper-message">No pools found.</div>';
+    // With a source still failing or retrying, "No pools" would not be true.
+    if (!notices.length) content.innerHTML = '<div class="dthelper-message">No pools found.</div>';
   } else {
     const table = document.createElement('table');
     table.className = 'dthelper-table';
@@ -139,6 +170,7 @@ function createPanelElement(pools, loading, error, tokenAddress, chainTheme, sta
     });
     content.appendChild(table);
   }
+  if (notices.length) content.insertBefore(createPoolNotices(notices), content.firstChild);
 
   collapseBtn.addEventListener('click', function () {
     const isCurrentlyCollapsed = root.classList.contains('dthelper-collapsed');
