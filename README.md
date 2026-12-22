@@ -40,6 +40,12 @@ GeckoTerminal's free API allows only a few requests at a time, so opening severa
 
 On **HyperEVM** token pages an **HL Spot** badge appears next to the panel title when the token can be moved to HyperCore and traded on [Hyperliquid](https://app.hyperliquid.xyz/) spot, even if it has little or no DEX liquidity. The match is exact: the token's contract must be the one Hyperliquid links to a spot token (`evmContract` in the `spotMetaAndAssetCtxs` info response), and the token must have a spot market. Hover for the Hyperliquid ticker and 24h volume per pair; click to open the market. The badge is dimmed when there were no trades in the last 24h.
 
+On token pages a **CEX** box appears to the right of the pools table, listing the centralized exchanges that trade the token. It never makes the page taller: it is at most as tall as the pools table, exchanges that do not fit go into a "+N" chip (hover for the list), and when there is no room beside the table (narrow window, collapsed or short panel) it shrinks to a "CEX N" chip next to the panel title.
+
+- **Exchange coin lists** (Binance, Coinbase, Gate, Bitget, HTX, KuCoin, MEXC): the extension downloads each exchange's public coin list (contract address per network, deposit and withdrawal state), keeps it for 15 minutes and matches the token's contract on this chain locally, so a token page makes no request of its own. A green ↓ means deposits are open, a red ↑ that withdrawals are open; grey and struck through means suspended. MEXC publishes contract addresses but neither the network nor deposit/withdrawal state, so it is matched on the address alone.
+- **CoinGecko**: one request per token (`/coins/{platform}/contract/{address}`), cached for an hour, adds the other exchanges CoinGecko tracks, without deposit/withdrawal state. DEX pairs are left out. CoinGecko's free API allows about five requests a minute; when it refuses, the box shows "CoinGecko limited, retrying…" and asks again when it allows (the wait is shared by all tabs), then offers a **Retry** button.
+- The line at the bottom of the box shows which sources answered. Each chip links to the exchange's market for the token; hover for the pair, 24h volume and source.
+
 On EVM token pages a compact **tax row** is added under the token contract address (in the "Other Info" card): buy / sell / transfer tax and a HONEYPOT badge when flagged. Hover the source icon for details (flags, simulated pair).
 
 - **Ethereum, BSC, Base**: [honeypot.is](https://honeypot.is/) simulation. If the default pool fails to simulate, the next three most liquid pools are tried.
@@ -62,4 +68,4 @@ Data is loaded automatically when you open a token page. Up to 10 of the largest
 
 ## Permissions
 
-- **Host permissions** only for the block explorer domains listed above and for `api.geckoterminal.com`, `api.dexscreener.com`, `api.honeypot.is`, `api.gopluslabs.io` (to fetch pool and tax data) and `api.hyperliquid.xyz` (to fetch the public Hyperliquid spot token list on HyperEVM pages). No other permissions are requested.
+- **Host permissions** only for the block explorer domains listed above and for `api.geckoterminal.com`, `api.dexscreener.com`, `api.honeypot.is`, `api.gopluslabs.io` (to fetch pool and tax data) `api.hyperliquid.xyz` (to fetch the public Hyperliquid spot token list on HyperEVM pages), and `api.kucoin.com`, `api.mexc.com` (their public coin lists, which do not allow cross-site requests). CoinGecko and the other exchanges' public APIs allow cross-site requests, so they need no host permission. No other permissions are requested.

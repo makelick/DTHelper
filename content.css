@@ -7,6 +7,19 @@
   max-width: 100%;
 }
 
+/* Pools panel, with the CEX box to its right when there is room (cex.js). */
+.dthelper-pools-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.dthelper-pools-row > .dthelper-panel {
+  flex-shrink: 0;
+}
+
 .dthelper-wrapper-evm {
   padding: 20px;
 }
@@ -318,6 +331,153 @@
 
 .dthelper-retry-btn:hover {
   background: rgba(198, 40, 40, 0.08);
+}
+
+/* CEX listings box: at most as tall as the pools panel, chips that do not fit become "+N". */
+.dthelper-panel.dthelper-cex {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  overflow: hidden;
+}
+
+.dthelper-cex-head {
+  flex: none;
+  margin-bottom: 6px;
+  line-height: 22px;
+}
+
+.dthelper-cex-chips {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+}
+
+.dthelper-cex-chips .dthelper-message {
+  padding: 2px 0;
+}
+
+.dthelper-cex-chip,
+a.dthelper-cex-chip,
+a.dthelper-cex-chip:visited {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid rgba(25, 118, 210, 0.28);
+  border-radius: 10px;
+  background: rgba(25, 118, 210, 0.08);
+  color: #1a1a1a;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 17px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+a.dthelper-cex-chip:hover {
+  background: rgba(25, 118, 210, 0.16);
+  color: #1a1a1a;
+  text-decoration: none;
+}
+
+.dthelper-cex-chip--stale {
+  opacity: 0.55;
+}
+
+.dthelper-cex-more {
+  font-weight: 600;
+  cursor: default;
+}
+
+/* Deposit arrow green, withdrawal arrow red; grey and struck through when suspended. */
+.dthelper-cex-arrow {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dthelper-cex-dep {
+  color: #2e7d32;
+}
+
+.dthelper-cex-wd {
+  color: #c62828;
+}
+
+.dthelper-cex-arrow--off {
+  color: #9e9e9e;
+  text-decoration: line-through;
+}
+
+.dthelper-cex-sources {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin-top: 6px;
+  color: #607d8b;
+  font-size: 10.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dthelper-cex-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dthelper-cex-src--ok .dthelper-cex-src-icon {
+  color: #2e7d32;
+}
+
+.dthelper-cex-src--partial .dthelper-cex-src-icon {
+  color: #ef6c00;
+}
+
+.dthelper-cex-src--fail {
+  color: #c62828;
+}
+
+.dthelper-cex-sources .dthelper-retry-btn {
+  padding: 0 6px;
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+/* Compact form in the pools panel title, when there is no room for the box. */
+.dthelper-hl-badge:has(~ .dthelper-cex-compact) {
+  margin-right: 0;
+}
+
+.dthelper-cex-compact {
+  margin-right: auto;
+  padding: 1px 7px;
+  border: 1px solid rgba(25, 118, 210, 0.35);
+  border-radius: 10px;
+  background: rgba(25, 118, 210, 0.08);
+  color: #0d47a1;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.dthelper-cex-compact--empty {
+  opacity: 0.6;
+}
+
+.dthelper-cex-compact--retry {
+  cursor: pointer;
 }
 
 .dthelper-table {
@@ -722,6 +882,56 @@ body.dark .dthelper-notice--failed,
 body.dark .dthelper-retry-btn:hover,
 [data-theme="dark"] .dthelper-retry-btn:hover {
   background: rgba(239, 83, 80, 0.15);
+}
+
+body.dark .dthelper-cex-chip,
+body.dark a.dthelper-cex-chip,
+body.dark a.dthelper-cex-chip:visited,
+body.dark a.dthelper-cex-chip:hover,
+[data-theme="dark"] .dthelper-cex-chip,
+[data-theme="dark"] a.dthelper-cex-chip,
+[data-theme="dark"] a.dthelper-cex-chip:visited,
+[data-theme="dark"] a.dthelper-cex-chip:hover {
+  border-color: rgba(66, 165, 245, 0.35);
+  background: rgba(66, 165, 245, 0.12);
+  color: #e3f2fd;
+}
+
+body.dark a.dthelper-cex-chip:hover,
+[data-theme="dark"] a.dthelper-cex-chip:hover {
+  background: rgba(66, 165, 245, 0.22);
+}
+
+body.dark .dthelper-cex-dep,
+[data-theme="dark"] .dthelper-cex-dep {
+  color: #66bb6a;
+}
+
+body.dark .dthelper-cex-wd,
+[data-theme="dark"] .dthelper-cex-wd {
+  color: #ef5350;
+}
+
+body.dark .dthelper-cex-arrow--off,
+[data-theme="dark"] .dthelper-cex-arrow--off {
+  color: #78909c;
+}
+
+body.dark .dthelper-cex-sources,
+[data-theme="dark"] .dthelper-cex-sources {
+  color: #90a4ae;
+}
+
+body.dark .dthelper-cex-src--fail,
+[data-theme="dark"] .dthelper-cex-src--fail {
+  color: #ef5350;
+}
+
+body.dark .dthelper-cex-compact,
+[data-theme="dark"] .dthelper-cex-compact {
+  border-color: rgba(66, 165, 245, 0.45);
+  background: rgba(66, 165, 245, 0.12);
+  color: #90caf9;
 }
 
 .dthelper-search-at {

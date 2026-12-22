@@ -1,6 +1,14 @@
 'use strict';
 
+importScripts('cex-lists.js');
+
 chrome.runtime.onMessage.addListener(function (msg, _sender, sendResponse) {
+  if (msg.type === 'cexLookup') {
+    lookupCexListings(msg.chain, msg.address)
+      .then(function (result) { sendResponse({ result: result }); })
+      .catch(function (err) { sendResponse({ error: String(err && err.message ? err.message : err) }); });
+    return true;
+  }
   if (msg.type !== 'fetch') {
     sendResponse({ error: 'Unknown message type' });
     return;
@@ -15,7 +23,7 @@ chrome.runtime.onMessage.addListener(function (msg, _sender, sendResponse) {
   })
     .then(function (res) {
       return res.text().then(function (body) {
-        sendResponse({ ok: res.ok, status: res.status, body: body });
+        sendResponse({ ok: res.ok, status: res.status, body: body, retryAfter: res.headers.get('retry-after') });
       });
     })
     .catch(function (err) {

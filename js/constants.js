@@ -27,6 +27,24 @@ const STORAGE_EXPANDED = 'dthelperExpanded';
 const STORAGE_SHOW_CARD = 'dthelperShowCard';
 const WRAPPER_ID = 'dthelper-wrapper';
 
+// CEX listings box (cex.js), next to the pools panel and never taller than it.
+const CEX_BOX_ID = 'dthelper-cex-box';
+const CEX_BOX_GAP = 12;
+const CEX_BOX_MIN_WIDTH = 170;
+const CEX_BOX_MAX_WIDTH = 360;
+// Shorter panels (loading, "No pools found", collapsed) get the compact chip in their title instead.
+const CEX_BOX_MIN_HEIGHT = 84;
+const COINGECKO_BASE = 'https://api.coingecko.com/api/v3';
+const STORAGE_CG_CACHE = 'dthelperCoinGeckoCache';
+const STORAGE_CG_BLOCKED_UNTIL = 'dthelperCoinGeckoBlockedUntil';
+const CG_CACHE_TTL_MS = 60 * 60 * 1000;
+const CG_CACHE_MAX_ENTRIES = 200;
+// Exchanges kept per cached token, most traded first.
+const CG_CACHE_MAX_EXCHANGES = 30;
+// CoinGecko's free API refuses requests for the rest of the minute after about five. A refused
+// token waits for the Retry-After it sends, up to CG_MAX_WAIT_MS in all, then offers a Retry button.
+const CG_MAX_WAIT_MS = 130000;
+
 const DEX_NAMES = {
   'uniswap_v2': 'Uniswap V2',
   'uniswap_v3': 'Uniswap V3',

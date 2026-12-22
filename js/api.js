@@ -13,7 +13,7 @@ function extensionFetch(url, options) {
           reject(new TypeError('Failed to fetch'));
           return;
         }
-        resolve({ ok: response.ok, status: response.status, body: response.body });
+        resolve({ ok: response.ok, status: response.status, body: response.body, retryAfter: response.retryAfter || null });
       }
     );
   });

@@ -299,8 +299,15 @@ function injectPanel(panelEl) {
   var existing = panelEl.id ? wrapper.querySelector('#' + panelEl.id) : null;
   if (existing) {
     existing.replaceWith(panelEl);
-  } else if (panelEl.id === POOL_ID && wrapper.firstChild) {
-    wrapper.insertBefore(panelEl, wrapper.firstChild);
+  } else if (panelEl.id === POOL_ID) {
+    // First in the wrapper, in a row of its own that the CEX box joins (cex.js).
+    var row = wrapper.querySelector('.dthelper-pools-row');
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'dthelper-pools-row';
+      wrapper.insertBefore(row, wrapper.firstChild);
+    }
+    row.insertBefore(panelEl, row.firstChild);
   } else {
     wrapper.appendChild(panelEl);
   }
@@ -308,6 +315,8 @@ function injectPanel(panelEl) {
     applyEvmWrapperMargin(wrapper);
     ensureEvmResizeListener();
   }
+  // The CEX box sits next to the pools panel and takes its height (cex.js).
+  if (panelEl.id === POOL_ID && typeof layoutCex === 'function') layoutCex();
 }
 
 function findTxHashInsertionPoint() {

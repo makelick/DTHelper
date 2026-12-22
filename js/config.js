@@ -1,10 +1,13 @@
 'use strict';
 
+// cexChain: network key of the exchange coin lists (cex-lists.js); coingeckoPlatform: CoinGecko asset platform id.
 const SCANNER_CONFIG = {
   'solscan.io': {
     geckoNetwork: 'solana',
     dexscreenerChainId: 'solana',
     tokenPathPattern: /^\/token\/([A-HJ-NP-Za-km-z1-9]{32,44})/,
+    cexChain: 'solana',
+    coingeckoPlatform: 'solana',
     theme: 'solana',
   },
   'etherscan.io': {
@@ -14,6 +17,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'eth',
     dexscreenerChainId: 'ethereum',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'ethereum',
+    coingeckoPlatform: 'ethereum',
     theme: 'ethereum',
   },
   'bscscan.com': {
@@ -23,6 +28,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'bsc',
     dexscreenerChainId: 'bsc',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'bsc',
+    coingeckoPlatform: 'binance-smart-chain',
     theme: 'bsc',
   },
   'polygonscan.com': {
@@ -31,6 +38,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'polygon_pos',
     dexscreenerChainId: 'polygon',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'polygon',
+    coingeckoPlatform: 'polygon-pos',
     theme: 'polygon',
   },
   'basescan.org': {
@@ -40,6 +49,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'base',
     dexscreenerChainId: 'base',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'base',
+    coingeckoPlatform: 'base',
     theme: 'base',
   },
   'arbiscan.io': {
@@ -48,6 +59,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'arbitrum',
     dexscreenerChainId: 'arbitrum',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'arbitrum',
+    coingeckoPlatform: 'arbitrum-one',
     theme: 'arbitrum',
   },
   'snowscan.xyz': {
@@ -56,6 +69,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'avax',
     dexscreenerChainId: 'avalanche',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'avalanche',
+    coingeckoPlatform: 'avalanche',
     theme: 'avalanche',
   },
   'optimistic.etherscan.io': {
@@ -64,6 +79,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'optimism',
     dexscreenerChainId: 'optimism',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'optimism',
+    coingeckoPlatform: 'optimistic-ethereum',
     theme: 'optimism',
   },
   'uniscan.xyz': {
@@ -72,6 +89,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'unichain',
     dexscreenerChainId: 'unichain',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'unichain',
+    coingeckoPlatform: 'unichain',
     theme: 'unichain',
   },
   'berascan.com': {
@@ -80,6 +99,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'berachain',
     dexscreenerChainId: 'berachain',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'berachain',
+    coingeckoPlatform: 'berachain',
     theme: 'berachain',
   },
   'gnosisscan.io': {
@@ -88,6 +109,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'xdai',
     // No dexscreenerChainId: Dexscreener has no Gnosis pairs.
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'gnosis',
+    coingeckoPlatform: 'xdai',
     theme: 'gnosis',
   },
   'sonicscan.org': {
@@ -96,6 +119,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'sonic',
     dexscreenerChainId: 'sonic',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'sonic',
+    coingeckoPlatform: 'sonic',
     theme: 'sonic',
   },
   'hyperevmscan.io': {
@@ -103,6 +128,8 @@ const SCANNER_CONFIG = {
     dexscreenerChainId: 'hyperevm',
     hyperliquidSpot: true,
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'hyperevm',
+    coingeckoPlatform: 'hyperevm',
     theme: 'hyperevm',
   },
   'robin.etherscan.io': {
@@ -111,6 +138,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'robinhood',
     dexscreenerChainId: 'robinhood',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'robinhood',
+    coingeckoPlatform: 'robinhood',
     theme: 'robinhood',
   },
   'arc.etherscan.io': {
@@ -119,6 +148,8 @@ const SCANNER_CONFIG = {
     geckoNetwork: 'arc',
     dexscreenerChainId: 'arc',
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
+    cexChain: 'arc',
+    coingeckoPlatform: 'arc',
     theme: 'arc',
   },
 };

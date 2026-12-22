@@ -15,6 +15,8 @@ On every token page it shows the largest pools for that token, merged from Gecko
 
 On HyperEVM token pages an "HL Spot" badge shows when the token can be moved to HyperCore and traded on Hyperliquid spot, even if it has little DEX liquidity.
 
+Next to the pools table it lists the centralized exchanges that trade the token, with deposit and withdrawal status where the exchange publishes it.
+
 Under the token contract address it adds a compact row with buy / sell / transfer tax and a HONEYPOT warning.
 
 On transaction pages it adds "Search at" buttons that open the same hash in popular bridge explorers.
@@ -23,13 +25,13 @@ Privacy
 No accounts, no tracking. The extension only sends the token address from the page URL to public APIs.
 
 ## Single purpose
-Show liquidity pools and token taxes for the token open on a block explorer page.
+Show liquidity pools, exchange listings and token taxes for the token open on a block explorer page.
 
 ## Permission justifications
 
 storage: saves the three settings from the popup.
 
-Host permissions: the explorer sites run the content script that adds the pools card and tax row to token pages and the bridge buttons to transaction pages. The API hosts (GeckoTerminal, Dexscreener, honeypot.is, GoPlus, Hyperliquid) return pool, tax and spot token data. Requests go from the service worker without cookies.
+Host permissions: the explorer sites run the content script that adds the pools card and tax row to token pages and the bridge buttons to transaction pages. The API hosts (GeckoTerminal, Dexscreener, honeypot.is, GoPlus, Hyperliquid, KuCoin, MEXC) return pool, tax, spot token and exchange listing data. Requests go from the service worker without cookies.
 
 Remote code: no.
 

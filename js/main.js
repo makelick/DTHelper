@@ -236,6 +236,7 @@ async function loadAndShowHyperliquidSpot(ctx) {
 
 function removeInjectedPanel() {
   poolLoadSeq++;
+  resetCex();
   var wrapper = document.getElementById(WRAPPER_ID);
   if (wrapper) wrapper.remove();
 }
@@ -255,6 +256,7 @@ function run() {
     }
     ensureInsertionPoint(function () {
       loadAndShowPools(ctx);
+      loadAndShowCex(ctx);
       loadAndShowHoneypot(ctx);
       loadAndShowHyperliquidSpot(ctx);
     });
