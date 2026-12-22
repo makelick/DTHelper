@@ -305,11 +305,22 @@ function createCexArrow(kind, flag) {
   return s;
 }
 
+// Market links come from CoinGecko (and from storage): only plain https links become hrefs.
+function safeHttpsUrl(url) {
+  try {
+    const u = new URL(String(url || ''));
+    return u.protocol === 'https:' ? u.href : null;
+  } catch (err) {
+    return null;
+  }
+}
+
 function createCexChip(e) {
-  const chip = document.createElement(e.url ? 'a' : 'span');
+  const url = safeHttpsUrl(e.url);
+  const chip = document.createElement(url ? 'a' : 'span');
   chip.className = 'dthelper-cex-chip' + (e.stale ? ' dthelper-cex-chip--stale' : '');
-  if (e.url) {
-    chip.href = e.url;
+  if (url) {
+    chip.href = url;
     chip.target = '_blank';
     chip.rel = 'noopener noreferrer';
   }
