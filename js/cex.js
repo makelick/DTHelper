@@ -655,13 +655,15 @@ function layoutCex() {
     return;
   }
   if (compact) compact.remove();
-  const height = Math.max(Math.floor(rect.height), chart || state.showAll ? CEX_CHART_CARD_MIN_HEIGHT : 0);
+  const empty = !merged.length;
+  const height = empty && chart ? CEX_CHART_CARD_MIN_HEIGHT
+    : Math.max(Math.floor(rect.height), chart || state.showAll ? CEX_CHART_CARD_MIN_HEIGHT : 0);
   const el = box || document.createElement('div');
   const scrolled = state.showAll && box ? box.querySelector('.dthelper-cex-chips').scrollTop : 0;
   el.id = CEX_BOX_ID;
-  const width = Math.min(free, CEX_BOX_MAX_WIDTH);
-  el.className = 'dthelper-panel dthelper-cex' + (state.showAll ? ' dthelper-cex--all' : '');
-  el.style.width = width + 'px';
+  el.className = 'dthelper-panel dthelper-cex' + (state.showAll ? ' dthelper-cex--all' : '') + (empty && !chart ? ' dthelper-cex--empty' : '');
+  el.style.width = empty && !chart ? 'max-content' : Math.min(free, empty ? CEX_BOX_EMPTY_WIDTH : CEX_BOX_MAX_WIDTH) + 'px';
+  el.style.maxWidth = free + 'px';
   // As tall as the pools panel when a chart or the open list fills it, otherwise at most that tall.
   el.style.maxHeight = height + 'px';
   el.style.height = chart || state.showAll ? height + 'px' : '';

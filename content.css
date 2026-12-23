@@ -537,6 +537,11 @@ a.dthelper-hl-tag:hover {
   container-type: inline-size;
 }
 
+/* As wide as its text, which a size container cannot be. */
+.dthelper-cex--empty {
+  container-type: normal;
+}
+
 .dthelper-cex-head {
   flex: none;
   display: flex;
@@ -760,11 +765,7 @@ a.dthelper-cg-link:visited {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 24px;
-  padding: 0 4px;
-  border-radius: 6px;
-  background: var(--dth-surface);
-  color: var(--dth-text);
+  color: var(--dth-on-chain);
   font-size: 12px;
   font-weight: 600;
   line-height: 24px;
@@ -772,17 +773,13 @@ a.dthelper-cg-link:visited {
 }
 
 a.dthelper-cg-link:hover {
-  background: var(--dth-hover);
-  color: var(--dth-text);
+  color: var(--dth-on-chain);
+  text-decoration: underline;
 }
 
 .dthelper-cg-link img {
   width: 16px;
   height: 16px;
-}
-
-.dthelper-cg-text {
-  padding-right: 4px;
 }
 
 @container (max-width: 560px) {

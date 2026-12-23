@@ -38,6 +38,8 @@ const CEX_BOX_MIN_WIDTH = 170;
 // compact chip in the panel title instead.
 const CEX_BOX_MIN_HEIGHT = 84;
 const CEX_BOX_MAX_WIDTH = 760;
+// A card with a chart but no exchanges stays small. Without a chart too, it is as wide as its text.
+const CEX_BOX_EMPTY_WIDTH = 420;
 // The chart above the listings gets at least this share of the room below the coloured row, and what
 // the rows of exchanges leave free.
 const CEX_CHART_SHARE = 0.4;
