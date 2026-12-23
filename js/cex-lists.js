@@ -179,17 +179,13 @@ function buildCexIndex(ex, bodies) {
 }
 
 function fetchCexJson(url) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(function () { ctrl.abort(); }, CEX_LIST_TIMEOUT_MS);
-  return fetch(url, { credentials: 'omit', signal: ctrl.signal })
-    .then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    })
-    .finally(function () { clearTimeout(timer); });
+  return fetchWithTimeout(url, {}, CEX_LIST_TIMEOUT_MS, function (res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  });
 }
 
-// id -> { ts, count, map } as stored, plus failedAt/error after a failed refresh.
+// id -> { ts, count, map } as stored, plus failedAt after a failed refresh.
 var cexLists = null;
 var cexListsLoaded = null;
 var cexDownloads = {};
@@ -219,11 +215,10 @@ function downloadCexList(ex) {
       save[CEX_STORAGE_PREFIX + ex.id] = entry;
       chrome.storage.local.set(save);
     })
-    .catch(function (e) {
+    .catch(function () {
       // Keep the older list if there is one; it is still better than nothing.
       const prev = cexLists[ex.id] || {};
-      cexLists[ex.id] = { ts: prev.ts || 0, count: prev.count || 0, map: prev.map || null, failedAt: Date.now(), error: String(e && e.message ? e.message : e) };
-      console.warn('[DTHelper] ' + ex.name + ' coin list failed:', cexLists[ex.id].error);
+      cexLists[ex.id] = { ts: prev.ts || 0, count: prev.count || 0, map: prev.map || null, failedAt: Date.now() };
     })
     .finally(function () { delete cexDownloads[ex.id]; });
   return cexDownloads[ex.id];

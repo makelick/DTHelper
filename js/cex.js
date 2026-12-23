@@ -5,18 +5,23 @@
 //   on this chain, with deposit and withdrawal state;
 // - CoinGecko's tickers for the token (one request, cached for an hour): many more exchanges,
 //   without deposit and withdrawal state.
-// The box never makes the page taller: it is at most as tall as the pools panel and takes the free
-// width next to it. Without room (narrow page, collapsed or short panel) it becomes a chip in the
-// panel title.
+// The same CoinGecko answer has the token's 7-day prices, drawn as a small chart in the card (chart.js).
+// The card takes the free width next to the pools panel and its height, with a minimum when it has a
+// chart. Without room (narrow page, collapsed panel) it becomes a chip in the panel title.
 
 // CoinGecko ids of the exchanges whose coin lists are read, so both sources merge into one chip.
 const CG_EXCHANGE_IDS = { binance: 'binance', gdax: 'coinbase', gate: 'gate', bitget: 'bitget', huobi: 'htx', kucoin: 'kucoin', mxc: 'mexc' };
 // Their names as in cex-lists.js, also used when only CoinGecko has the exchange.
 const CEX_LIST_NAMES = { binance: 'Binance', coinbase: 'Coinbase', gate: 'Gate', bitget: 'Bitget', htx: 'HTX', kucoin: 'KuCoin', mexc: 'MEXC' };
 
+// On-chain order books, which CoinGecko gives by ticker like a CEX. Hyperliquid is shown too, but as a
+// tag of its own next to the number of CEXes.
+const CG_NOT_CEX = new Set(['aster-spot', 'lighter-spot', 'dexalot']);
+const CG_HYPERLIQUID = 'hyperliquid-spot';
+
 // Bumped on every load and when the panel is removed, so an older token's answers are dropped.
 var cexLoadSeq = 0;
-// { address, chainTheme, lists: { status, listings, failed, exchanges }, gecko: { status, exchanges, error }, retryGecko }
+// { lists: { status, listings, failed, exchanges }, gecko: { status, exchanges, chart, url, error }, hyperliquid, retryGecko, showAll }
 // status: off (chain not covered), loading, waiting (CoinGecko rate limit), retrying, ok,
 // none (CoinGecko does not know the token), failed.
 var cexState = null;
@@ -27,24 +32,6 @@ var cgBlockedUntil = 0;
 // base58). No ticker symbol is 32 characters long.
 function looksLikeAddress(s) {
   return /^(0x)?[0-9a-z]{32,}$/i.test(s || '');
-}
-
-function cexStorageGet(key) {
-  return new Promise(function (resolve) {
-    try {
-      chrome.storage.local.get([key], function (r) { resolve(r ? r[key] : undefined); });
-    } catch (e) {
-      resolve(undefined);
-    }
-  });
-}
-
-function cexStorageSet(key, value) {
-  try {
-    const o = {};
-    o[key] = value;
-    chrome.storage.local.set(o);
-  } catch (e) { /* extension reloaded: nothing to keep */ }
 }
 
 function lookupExchangeLists(chain, address) {
@@ -64,6 +51,7 @@ function parseCoinGeckoExchanges(json) {
   const byId = new Map();
   ((json && json.tickers) || []).forEach(function (t) {
     if (!t || !t.market || t.is_anomaly) return;
+    if (CG_NOT_CEX.has(t.market.identifier)) return;
     // DEX pairs are given by contract address; the pools table already covers those.
     if (looksLikeAddress(t.base) || looksLikeAddress(t.target)) return;
     const id = CG_EXCHANGE_IDS[t.market.identifier] || t.market.identifier;
@@ -89,25 +77,18 @@ function parseCoinGeckoExchanges(json) {
     .sort(function (a, b) { return b.volumeUsd - a.volumeUsd; });
 }
 
-function coinGeckoError(status, message) {
-  const e = new Error(message || (status === 429 ? 'Rate limit' : status ? 'HTTP ' + status : 'Failed to fetch'));
-  e.status = status || 0;
-  e.rateLimited = status === 429;
-  return e;
-}
-
-// Exchanges listing the token according to CoinGecko, or null when CoinGecko does not know it.
+// { exchanges, chart, url } of the token according to CoinGecko, or null when CoinGecko does not know it.
 // Waits out CoinGecko's rate limit (shared by all tabs through storage), calling onWaiting while
 // it does; returns undefined if the page moved on meanwhile.
-async function fetchCoinGeckoExchanges(platform, address, isCurrent, onWaiting) {
-  const url = COINGECKO_BASE + '/coins/' + encodeURIComponent(platform) + '/contract/' + encodeURIComponent(address);
+async function fetchCoinGeckoToken(platform, address, isCurrent, onWaiting) {
+  const url = COINGECKO_BASE + '/coins/' + encodeURIComponent(platform) + '/contract/' + encodeURIComponent(address) + '?sparkline=true';
   const started = Date.now();
   var otherRetried = false;
   for (;;) {
-    const blockedUntil = Math.max(cgBlockedUntil, Number(await cexStorageGet(STORAGE_CG_BLOCKED_UNTIL)) || 0);
+    const blockedUntil = Math.max(cgBlockedUntil, Number(await storageGet(STORAGE_CG_BLOCKED_UNTIL)) || 0);
     const wait = blockedUntil - Date.now();
     if (wait > 0) {
-      if (Date.now() + wait - started > CG_MAX_WAIT_MS) throw coinGeckoError(429);
+      if (Date.now() + wait - started > CG_MAX_WAIT_MS) throw sourceError(429);
       onWaiting();
       // Tabs waiting for the same minute should not all ask at the same instant.
       await sleep(wait + 500 + Math.random() * 1500);
@@ -116,7 +97,7 @@ async function fetchCoinGeckoExchanges(platform, address, isCurrent, onWaiting) 
     }
     var res = null;
     try {
-      res = await extensionFetch(url, {});
+      res = await extensionFetch(url);
     } catch (e) {
       res = null;
     }
@@ -124,18 +105,23 @@ async function fetchCoinGeckoExchanges(platform, address, isCurrent, onWaiting) 
     if (res && res.status === 429) {
       const seconds = Math.min(Math.max(parseInt(res.retryAfter, 10) || 60, 5), 120);
       cgBlockedUntil = Date.now() + seconds * 1000;
-      cexStorageSet(STORAGE_CG_BLOCKED_UNTIL, cgBlockedUntil);
+      storageSet(STORAGE_CG_BLOCKED_UNTIL, cgBlockedUntil);
       continue;
     }
     if (res && res.status === 404) return null;
     if (res && res.ok) {
       try {
-        return parseCoinGeckoExchanges(JSON.parse(res.body));
+        const json = JSON.parse(res.body);
+        return {
+          exchanges: parseCoinGeckoExchanges(json),
+          chart: parsePriceChart(json),
+          url: json.web_slug || json.id ? 'https://www.coingecko.com/en/coins/' + encodeURIComponent(json.web_slug || json.id) : null,
+        };
       } catch (e) {
-        throw coinGeckoError(res.status, 'Invalid response');
+        throw sourceError(res.status, 'Invalid response');
       }
     }
-    if (otherRetried) throw coinGeckoError(res ? res.status : 0);
+    if (otherRetried) throw sourceError(res ? res.status : 0);
     otherRetried = true;
     await sleep(ERROR_RETRY_DELAY_MS);
     if (!isCurrent()) return undefined;
@@ -143,14 +129,14 @@ async function fetchCoinGeckoExchanges(platform, address, isCurrent, onWaiting) 
 }
 
 async function readCoinGeckoCache(key) {
-  const cache = await cexStorageGet(STORAGE_CG_CACHE);
+  const cache = await storageGet(STORAGE_CG_CACHE);
   const hit = cache && cache[key];
   return hit && Date.now() - hit.ts < CG_CACHE_TTL_MS ? hit : null;
 }
 
 async function writeCoinGeckoCache(key, value) {
   const now = Date.now();
-  const cache = (await cexStorageGet(STORAGE_CG_CACHE)) || {};
+  const cache = (await storageGet(STORAGE_CG_CACHE)) || {};
   Object.keys(cache).forEach(function (k) { if (!cache[k] || now - cache[k].ts >= CG_CACHE_TTL_MS) delete cache[k]; });
   cache[key] = Object.assign({ ts: now }, value);
   const keys = Object.keys(cache);
@@ -158,22 +144,27 @@ async function writeCoinGeckoCache(key, value) {
     keys.sort(function (a, b) { return cache[a].ts - cache[b].ts; });
     keys.slice(0, keys.length - CG_CACHE_MAX_ENTRIES).forEach(function (k) { delete cache[k]; });
   }
-  cexStorageSet(STORAGE_CG_CACHE, cache);
+  storageSet(STORAGE_CG_CACHE, cache);
 }
 
-async function loadAndShowCex(ctx) {
+function geckoState(status, token, error) {
+  const t = token || {};
+  return { status: status, exchanges: t.exchanges || [], chart: t.chart || null, url: t.url || null, error: error || null };
+}
+
+function loadAndShowCex(ctx) {
   const { address, config } = ctx;
   const seq = ++cexLoadSeq;
   const isCurrent = function () { return seq === cexLoadSeq; };
-  const debug = await getDebugFlag().catch(function () { return false; });
   const state = {
-    address: address,
-    chainTheme: config.theme || 'default',
     lists: { status: config.cexChain ? 'loading' : 'off', listings: [], failed: [], exchanges: [] },
-    gecko: { status: config.coingeckoPlatform ? 'loading' : 'off', exchanges: [], error: null },
+    gecko: geckoState(config.coingeckoPlatform ? 'loading' : 'off'),
+    // Hyperliquid's own answer for HyperEVM tokens (fetchHyperliquidSpotToken).
+    hyperliquid: null,
     retryGecko: null,
+    // The list opened with "+N more": it takes the chart's place and scrolls.
+    showAll: false,
   };
-  if (!isCurrent()) return;
   cexState = state;
   layoutCex();
 
@@ -182,11 +173,9 @@ async function loadAndShowCex(ctx) {
       const r = await lookupExchangeLists(config.cexChain, address);
       if (!isCurrent()) return;
       state.lists = { status: 'ok', listings: r.listings || [], failed: r.failed || [], exchanges: r.exchanges || [] };
-      debugLog(debug, 'CEX lists', (r.listings || []).map(function (l) { return l.name; }).join(', ') || 'none');
     } catch (e) {
       if (!isCurrent()) return;
       state.lists = { status: 'failed', listings: [], failed: [], exchanges: [] };
-      logError('CEX lists', e && e.message ? e.message : 'Failed', e, 'cexLookup');
     }
     layoutCex();
   }
@@ -197,36 +186,44 @@ async function loadAndShowCex(ctx) {
       const cached = await readCoinGeckoCache(key);
       if (!isCurrent()) return;
       if (cached) {
-        state.gecko = { status: cached.none ? 'none' : 'ok', exchanges: cached.exchanges || [], error: null };
+        state.gecko = cached.none ? geckoState('none') : geckoState('ok', cached);
         layoutCex();
         return;
       }
     }
     try {
-      const exchanges = await fetchCoinGeckoExchanges(config.coingeckoPlatform, address, isCurrent, function () {
+      const token = await fetchCoinGeckoToken(config.coingeckoPlatform, address, isCurrent, function () {
         if (state.gecko.status === 'waiting') return;
-        state.gecko = { status: 'waiting', exchanges: [], error: null };
+        state.gecko = geckoState('waiting');
         layoutCex();
       });
-      if (exchanges === undefined || !isCurrent()) return;
-      state.gecko = { status: exchanges ? 'ok' : 'none', exchanges: exchanges || [], error: null };
-      writeCoinGeckoCache(key, exchanges ? { exchanges: exchanges.slice(0, CG_CACHE_MAX_EXCHANGES) } : { none: true });
-      debugLog(debug, 'CEX CoinGecko', exchanges ? exchanges.length + ' exchanges' : 'not listed');
+      if (token === undefined || !isCurrent()) return;
+      state.gecko = token ? geckoState('ok', token) : geckoState('none');
+      writeCoinGeckoCache(key, token || { none: true });
     } catch (e) {
       if (!isCurrent()) return;
-      state.gecko = { status: 'failed', exchanges: [], error: e };
-      if (!e.rateLimited) logError('CoinGecko', e && e.message ? e.message : 'Failed', null, 'coins/contract', e.status);
+      state.gecko = geckoState('failed', null, e);
     }
     layoutCex();
   }
 
   state.retryGecko = function () {
     if (!isCurrent() || state.gecko.status !== 'failed') return;
-    state.gecko = { status: 'retrying', exchanges: [], error: null };
+    state.gecko = geckoState('retrying');
     layoutCex();
     loadGecko(true);
   };
 
+  async function loadHyperliquid() {
+    try {
+      const info = await fetchHyperliquidSpotToken(address);
+      if (!isCurrent()) return;
+      state.hyperliquid = info;
+      layoutCex();
+    } catch (e) { /* no tag */ }
+  }
+
+  if (config.hyperliquidSpot) loadHyperliquid();
   if (state.lists.status !== 'off') loadLists();
   if (state.gecko.status !== 'off') loadGecko(false);
 }
@@ -239,21 +236,23 @@ function resetCex() {
 }
 
 // One entry per exchange from both sources: CoinGecko's volume, link and pair, the exchange
-// list's deposit/withdrawal state. Most traded first; list-only exchanges keep the list order.
+// list's deposit/withdrawal state. Largest exchange first, then the ones of unknown size by the
+// token's volume there.
 function mergeCexListings(state) {
   const out = new Map();
   const checkedLists = state.lists.status === 'ok' ? state.lists.exchanges.filter(function (n) { return state.lists.failed.indexOf(n) === -1; }) : [];
   state.gecko.exchanges.forEach(function (g) {
+    if (g.id === CG_HYPERLIQUID) return;
     const listName = CEX_LIST_NAMES[g.id];
     out.set(g.id, {
-      id: g.id, name: listName || g.name, url: g.url, pair: g.pair, volumeUsd: g.volumeUsd, stale: g.stale,
-      deposit: -1, withdraw: -1, fromLists: false, fromGecko: true, rank: 1000,
+      id: g.id, name: listName || g.name.replace(/ Exchange$/, ''), url: g.url, pair: g.pair, volumeUsd: g.volumeUsd, stale: g.stale,
+      deposit: -1, withdraw: -1, fromLists: false, fromGecko: true,
       // CoinGecko lists the coin there, but the exchange's own list has no such contract on this
       // network: it may trade the token's version from another network.
       notOnChain: !!listName && checkedLists.indexOf(listName) !== -1,
     });
   });
-  state.lists.listings.forEach(function (l, i) {
+  state.lists.listings.forEach(function (l) {
     const e = out.get(l.id);
     if (e) {
       e.name = l.name;
@@ -263,13 +262,13 @@ function mergeCexListings(state) {
       e.notOnChain = false;
       e.stale = false;
       e.url = e.url || l.url;
-      e.rank = i;
     } else {
-      out.set(l.id, { id: l.id, name: l.name, url: l.url, pair: null, volumeUsd: 0, stale: false, deposit: l.deposit, withdraw: l.withdraw, fromLists: true, fromGecko: false, rank: i });
+      out.set(l.id, { id: l.id, name: l.name, url: l.url, pair: null, volumeUsd: 0, stale: false, deposit: l.deposit, withdraw: l.withdraw, fromLists: true, fromGecko: false });
     }
   });
+  const size = function (e) { return CEX_RANK.has(e.id) ? CEX_RANK.get(e.id) : Infinity; };
   return Array.from(out.values()).sort(function (a, b) {
-    return (b.volumeUsd - a.volumeUsd) || (a.rank - b.rank) || a.name.localeCompare(b.name);
+    return size(a) === size(b) ? b.volumeUsd - a.volumeUsd || a.name.localeCompare(b.name) : size(a) - size(b);
   });
 }
 
@@ -300,19 +299,26 @@ function cexChipTooltip(e) {
 
 function createCexArrow(kind, flag) {
   const s = document.createElement('span');
-  s.className = 'dthelper-cex-arrow dthelper-cex-' + kind + (flag === 1 ? '' : ' dthelper-cex-arrow--off');
+  s.className = 'dthelper-cex-arrow' + (flag === 1 ? '' : ' dthelper-cex-arrow--off');
   s.textContent = kind === 'dep' ? '↓' : '↑';
   return s;
 }
 
-// Market links come from CoinGecko (and from storage): only plain https links become hrefs.
-function safeHttpsUrl(url) {
-  try {
-    const u = new URL(String(url || ''));
-    return u.protocol === 'https:' ? u.href : null;
-  } catch (err) {
-    return null;
+function createCexLogo(e) {
+  if (!CEX_RANK.has(e.id)) {
+    const letter = document.createElement('span');
+    letter.className = 'dthelper-cex-logo dthelper-cex-logo--letter';
+    letter.setAttribute('aria-hidden', 'true');
+    letter.textContent = e.name.charAt(0).toUpperCase();
+    return letter;
   }
+  const img = document.createElement('img');
+  img.className = 'dthelper-cex-logo';
+  img.src = chrome.runtime.getURL('icons/cex/' + e.id + '.webp');
+  img.alt = '';
+  img.width = 16;
+  img.height = 16;
+  return img;
 }
 
 function createCexChip(e) {
@@ -325,13 +331,42 @@ function createCexChip(e) {
     chip.rel = 'noopener noreferrer';
   }
   chip.title = cexChipTooltip(e);
-  chip.dataset.summary = cexSummaryLine(e);
+  chip.appendChild(createCexLogo(e));
   const name = document.createElement('span');
+  name.className = 'dthelper-cex-name';
   name.textContent = e.name;
   chip.appendChild(name);
   if (e.deposit >= 0) chip.appendChild(createCexArrow('dep', e.deposit));
   if (e.withdraw >= 0) chip.appendChild(createCexArrow('wd', e.withdraw));
   return chip;
+}
+
+// Tag for a token traded on Hyperliquid spot, or null. On HyperEVM Hyperliquid itself links the
+// contract to its market; for tokens of other chains CoinGecko tells.
+function createHyperliquidTag(state) {
+  const own = state.hyperliquid;
+  const listed = state.gecko.exchanges.find(function (e) { return e.id === CG_HYPERLIQUID; });
+  if (!own && !listed) return null;
+  const volumeText = function (usd) { return usd > 0 ? formatUsd(usd) + ' 24h volume' : 'no trades in 24h'; };
+  const lines = own
+    ? ['Traded on Hyperliquid spot as ' + own.name + (own.fullName && own.fullName !== own.name ? ' (' + own.fullName + ')' : '')]
+      .concat(own.pairs.slice(0, 3).map(function (p) { return p.name + ': ' + volumeText(p.volume24h); }), 'Move it from HyperEVM to HyperCore spot to trade')
+    : ['Traded on Hyperliquid spot', (listed.pair ? listed.pair + ': ' : '') + volumeText(listed.volumeUsd), 'Source: CoinGecko'];
+  const url = safeHttpsUrl(own ? own.url : listed.url) || HYPERLIQUID_APP + '/trade';
+  const tag = document.createElement('a');
+  tag.className = 'dthelper-hl-tag';
+  tag.href = url;
+  tag.target = '_blank';
+  tag.rel = 'noopener noreferrer';
+  tag.title = lines.join('\n');
+  const icon = document.createElement('img');
+  icon.src = HYPERLIQUID_ICON;
+  icon.alt = '';
+  icon.width = 16;
+  icon.height = 16;
+  tag.appendChild(icon);
+  tag.appendChild(document.createTextNode('Hyperliquid'));
+  return tag;
 }
 
 function cexLoading(state) {
@@ -371,10 +406,12 @@ function cexSourceInfos(state) {
 
 const CEX_SOURCE_ICONS = { ok: '✓', partial: '✓', fail: '✕', none: '–' };
 
+// The sources that are not (fully) loaded; the others are named in the heading's tooltip.
 function createCexSources(state) {
   const line = document.createElement('div');
   line.className = 'dthelper-cex-sources';
   cexSourceInfos(state).forEach(function (info) {
+    if (info.icon === 'ok') return;
     const item = document.createElement('span');
     item.className = 'dthelper-cex-src dthelper-cex-src--' + info.icon;
     item.title = info.title;
@@ -409,14 +446,84 @@ function cexEmptyText(state) {
   return 'No CEX listing found';
 }
 
-function renderCexBox(box, state, merged) {
-  box.textContent = '';
-  const head = document.createElement('div');
-  head.className = 'dthelper-cex-head';
+function createCoinGeckoLink(url) {
+  const link = document.createElement('a');
+  link.className = 'dthelper-cg-link';
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.title = 'Open this token on CoinGecko';
+  const icon = document.createElement('img');
+  icon.src = COINGECKO_ICON;
+  icon.alt = 'CoinGecko';
+  icon.width = 16;
+  icon.height = 16;
+  link.appendChild(icon);
+  const text = document.createElement('span');
+  text.className = 'dthelper-cg-text';
+  text.textContent = 'CoinGecko';
+  link.appendChild(text);
+  return link;
+}
+
+// What the two marks after an exchange mean.
+function createCexLegend() {
+  const legend = document.createElement('span');
+  legend.className = 'dthelper-cex-legend';
+  legend.title = 'Green: open\nRed and crossed out: suspended\nNo marks: the exchange does not publish it';
+  [['dep', 'Deposits'], ['wd', 'Withdrawals']].forEach(function (d) {
+    legend.appendChild(createCexArrow(d[0], 1));
+    legend.appendChild(document.createTextNode(d[1]));
+  });
+  return legend;
+}
+
+// Number of exchanges, Hyperliquid, sources still missing, the legend and, with the whole list open,
+// the way back.
+function fillCexHead(row, state, merged) {
   const title = document.createElement('span');
   title.className = 'dthelper-title';
-  title.textContent = 'CEX';
-  head.appendChild(title);
+  title.textContent = merged.length ? merged.length + ' CEX' : 'CEX';
+  row.appendChild(title);
+  const hyperliquid = createHyperliquidTag(state);
+  if (hyperliquid) row.appendChild(hyperliquid);
+  title.title = cexSourceInfos(state).map(function (info) { return info.title; }).join('\n');
+  row.appendChild(createCexSources(state));
+  if (merged.some(function (e) { return e.deposit >= 0 || e.withdraw >= 0; })) row.appendChild(createCexLegend());
+  if (state.showAll) row.appendChild(createCexToggle(state, 'Show less', false));
+}
+
+function createCexToggle(state, text, showAll) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'dthelper-cex-toggle';
+  btn.textContent = text;
+  btn.setAttribute('aria-expanded', String(!showAll));
+  btn.addEventListener('click', function () {
+    state.showAll = showAll;
+    layoutCex();
+    const next = document.querySelector('#' + CEX_BOX_ID + ' .dthelper-cex-toggle');
+    if (next) next.focus({ preventScroll: true });
+  });
+  return btn;
+}
+
+// The coloured row holds the price when there is a chart, otherwise the heading of the listings.
+function renderCexBox(box, state, merged, chart) {
+  const top = document.createElement('div');
+  top.className = 'dthelper-title-row';
+  const parts = [top];
+  if (chart) {
+    fillPriceHead(top, chart);
+    if (!state.showAll) parts.push(createChartPlot());
+    const head = document.createElement('div');
+    head.className = 'dthelper-cex-head';
+    fillCexHead(head, state, merged);
+    parts.push(head);
+  } else {
+    fillCexHead(top, state, merged);
+  }
+  if (state.gecko.url) top.appendChild(createCoinGeckoLink(state.gecko.url));
   const chips = document.createElement('div');
   chips.className = 'dthelper-cex-chips';
   if (merged.length) {
@@ -427,28 +534,35 @@ function renderCexBox(box, state, merged) {
     msg.textContent = cexEmptyText(state);
     chips.appendChild(msg);
   }
-  box.appendChild(head);
-  box.appendChild(chips);
-  box.appendChild(createCexSources(state));
+  parts.push(chips);
+  box.replaceChildren.apply(box, parts);
 }
 
-// Hides the chips that do not fit the box's height behind a "+N" chip listing them.
-function fitCexChips(box) {
+// The chart's height, measured while its plot is still empty: whole rows of exchanges below, the rest
+// for the chart.
+function cexPlotHeight(box) {
   const wrap = box.querySelector('.dthelper-cex-chips');
-  if (!wrap) return;
-  const chips = Array.prototype.slice.call(wrap.querySelectorAll('.dthelper-cex-chip'));
+  const room = wrap.clientHeight;
+  const rowHeight = wrap.firstElementChild.offsetHeight;
+  const columns = window.getComputedStyle(wrap).gridTemplateColumns.split(' ').length;
+  const fitting = Math.floor((room - Math.max(room * CEX_CHART_SHARE, CEX_CHART_MIN_HEIGHT)) / rowHeight);
+  const rows = Math.max(1, Math.min(fitting, Math.ceil(wrap.childElementCount / columns)));
+  return Math.max(room - rows * rowHeight, CEX_CHART_MIN_HEIGHT);
+}
+
+// Puts the chips that do not fit the card's height behind a "+N more" button that opens the list.
+function fitCexChips(box, state) {
+  const wrap = box.querySelector('.dthelper-cex-chips');
+  const chips = Array.from(wrap.querySelectorAll('.dthelper-cex-chip'));
   const limit = wrap.clientHeight;
   const overflows = function (el) { return el.offsetTop + el.offsetHeight > limit + 1; };
   var visible = chips.findIndex(overflows);
   if (visible < 0) return;
-  const more = document.createElement('span');
-  more.className = 'dthelper-cex-chip dthelper-cex-more';
+  const more = createCexToggle(state, '', true);
   wrap.appendChild(more);
   for (;;) {
     chips.forEach(function (c, i) { c.style.display = i < visible ? '' : 'none'; });
-    const hidden = chips.slice(visible);
-    more.textContent = '+' + hidden.length;
-    more.title = hidden.map(function (c) { return c.dataset.summary; }).join('\n');
+    more.textContent = '+' + (chips.length - visible) + ' more';
     if (!overflows(more) || visible === 0) break;
     visible--;
   }
@@ -458,12 +572,14 @@ function renderCexCompact(titleRow, state, merged) {
   var chip = titleRow.querySelector('.dthelper-cex-compact');
   if (!chip) {
     chip = document.createElement('span');
-    chip.className = 'dthelper-cex-compact';
+    chip.className = 'dthelper-badge dthelper-cex-compact';
     chip.addEventListener('click', function () {
       if (cexState && cexState.gecko.status === 'failed' && cexState.retryGecko) cexState.retryGecko();
     });
-    titleRow.insertBefore(chip, titleRow.querySelector('.dthelper-collapse-btn'));
+    titleRow.insertBefore(chip, titleRow.querySelector('.dthelper-total, .dthelper-collapse-btn'));
   }
+  const hyperliquid = createHyperliquidTag(state);
+  if (hyperliquid) chip.insertAdjacentElement('afterend', hyperliquid);
   const loading = cexLoading(state);
   chip.textContent = merged.length ? 'CEX ' + merged.length : loading ? 'CEX …' : 'No CEX';
   chip.classList.toggle('dthelper-cex-compact--empty', !merged.length);
@@ -489,7 +605,6 @@ function cexRightEdge(wrapper) {
 var cexObservedPanel = null;
 var cexResizeObserver = null;
 var cexLayoutQueued = false;
-var cexWindowListener = false;
 
 function queueCexLayout() {
   if (cexLayoutQueued) return;
@@ -501,13 +616,12 @@ function queueCexLayout() {
 }
 
 function watchCexPanel(panel) {
-  if (!cexWindowListener) {
-    cexWindowListener = true;
+  if (cexObservedPanel === panel) return;
+  if (!cexResizeObserver) {
+    cexResizeObserver = new ResizeObserver(queueCexLayout);
     window.addEventListener('resize', queueCexLayout);
   }
-  if (cexObservedPanel === panel || typeof ResizeObserver === 'undefined') return;
-  if (!cexResizeObserver) cexResizeObserver = new ResizeObserver(queueCexLayout);
-  if (cexObservedPanel) cexResizeObserver.unobserve(cexObservedPanel);
+  cexResizeObserver.disconnect();
   cexObservedPanel = panel;
   cexResizeObserver.observe(panel);
 }
@@ -520,6 +634,8 @@ function layoutCex() {
   const state = cexState;
   const titleRow = panel ? panel.querySelector('.dthelper-title-row') : null;
   const compact = titleRow ? titleRow.querySelector('.dthelper-cex-compact') : null;
+  const oldTag = titleRow ? titleRow.querySelector('.dthelper-hl-tag') : null;
+  if (oldTag) oldTag.remove();
   if (!panel || !state || (state.lists.status === 'off' && state.gecko.status === 'off')) {
     if (box) box.remove();
     if (compact) compact.remove();
@@ -527,23 +643,34 @@ function layoutCex() {
   }
   watchCexPanel(panel);
   const rect = panel.getBoundingClientRect();
-  const width = Math.floor(Math.min(cexRightEdge(document.getElementById(WRAPPER_ID) || panel.parentElement) - rect.right - CEX_BOX_GAP, CEX_BOX_MAX_WIDTH)) - 1;
-  const roomy = !panel.classList.contains('dthelper-collapsed') && width >= CEX_BOX_MIN_WIDTH && rect.height >= CEX_BOX_MIN_HEIGHT;
+  const free = Math.floor(cexRightEdge(document.getElementById(WRAPPER_ID)) - rect.right - CEX_BOX_GAP) - 1;
+  const chart = state.gecko.chart;
+  // While the pools load the panel is a narrow strip; the card waits for its final size.
+  const roomy = !panel.classList.contains('dthelper-collapsed') && free >= CEX_BOX_MIN_WIDTH &&
+    (rect.height >= CEX_BOX_MIN_HEIGHT || (chart && !panel.dataset.loading));
   const merged = mergeCexListings(state);
   if (!roomy) {
     if (box) box.remove();
-    if (titleRow) renderCexCompact(titleRow, state, merged);
+    renderCexCompact(titleRow, state, merged);
     return;
   }
   if (compact) compact.remove();
+  const height = Math.max(Math.floor(rect.height), chart || state.showAll ? CEX_CHART_CARD_MIN_HEIGHT : 0);
   const el = box || document.createElement('div');
+  const scrolled = state.showAll && box ? box.querySelector('.dthelper-cex-chips').scrollTop : 0;
   el.id = CEX_BOX_ID;
-  el.className = 'dthelper-panel dthelper-cex';
-  el.dataset.chain = state.chainTheme;
+  const width = Math.min(free, CEX_BOX_MAX_WIDTH);
+  el.className = 'dthelper-panel dthelper-cex' + (state.showAll ? ' dthelper-cex--all' : '');
   el.style.width = width + 'px';
-  // As tall as its chips need, never taller than the pools panel.
-  el.style.maxHeight = Math.round(rect.height) + 'px';
-  renderCexBox(el, state, merged);
-  if (!box || el.previousElementSibling !== panel) panel.insertAdjacentElement('afterend', el);
-  fitCexChips(el);
+  // As tall as the pools panel when a chart or the open list fills it, otherwise at most that tall.
+  el.style.maxHeight = height + 'px';
+  el.style.height = chart || state.showAll ? height + 'px' : '';
+  renderCexBox(el, state, merged, chart);
+  if (el.previousElementSibling !== panel) panel.insertAdjacentElement('afterend', el);
+  if (state.showAll) {
+    el.querySelector('.dthelper-cex-chips').scrollTop = scrolled;
+    return;
+  }
+  if (chart) drawPriceChart(el, chart, cexPlotHeight(el));
+  fitCexChips(el, state);
 }

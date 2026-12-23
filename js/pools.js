@@ -7,6 +7,12 @@ function poolMergeKey(p, fallbackIndex) {
   return addr ? 'addr:' + addr : 'nokey:' + (p.source || '') + ':' + fallbackIndex;
 }
 
+// A pool only GeckoTerminal has, without a trade in 24h: nothing backs the liquidity it reports, which
+// can be millions for a dead pool. Listed after the others and not counted in the total.
+function isUnconfirmedPool(p) {
+  return !p.dexUrl && !(p.volume24h > 0) && !(p.buys24h + p.sells24h > 0);
+}
+
 function mergePools(geckoPools, dexscreenerPools) {
   const byKey = new Map();
   for (let i = 0; i < geckoPools.length; i++) {
@@ -42,7 +48,9 @@ function mergePools(geckoPools, dexscreenerPools) {
       byKey.set(key, merged);
     }
   }
-  return Array.from(byKey.values()).sort((a, b) => b.liquidityUsd - a.liquidityUsd).slice(0, MAX_POOLS);
+  return Array.from(byKey.values())
+    .sort((a, b) => (isUnconfirmedPool(a) - isUnconfirmedPool(b)) || (b.liquidityUsd - a.liquidityUsd))
+    .slice(0, MAX_POOLS);
 }
 
 // Addresses of shown GeckoTerminal pools that still have no token amounts: Dexscreener gave none for them.
@@ -63,63 +71,29 @@ function applyGeckoComposition(geckoPools, byAddress) {
   });
 }
 
-const geckoInvalidCache = new Map();
+// GeckoTerminal pool page -> 'checking', 'ok' or 'missing'.
+const geckoPageStatus = new Map();
 
-async function checkGeckoPoolPageReachable(url) {
-  if (!url || typeof url !== 'string') return true;
-  const cached = geckoInvalidCache.get(url);
-  if (cached !== undefined) return !cached;
-  // Only a missing page counts as invalid. A rate limit or network error says nothing about
-  // the pool, so it is not marked and not cached (the next panel checks again).
-  try {
-    const res = await extensionFetch(url, { method: 'HEAD' });
-    if (res.ok || res.status === 404 || res.status === 410) {
-      const invalid = !res.ok;
-      geckoInvalidCache.set(url, invalid);
-      return !invalid;
-    }
-    return true;
-  } catch (_) {
-    return true;
-  }
-}
-
-function applyGeckoInvalidCache(pools) {
-  const uncached = [];
-  const seen = new Set();
-  for (const p of pools) {
-    if (!p.geckoUrl) continue;
-    const invalid = geckoInvalidCache.get(p.geckoUrl);
-    if (invalid === true) p.geckoInvalid = true;
-    else if (invalid === undefined && !seen.has(p.geckoUrl)) {
-      seen.add(p.geckoUrl);
-      uncached.push(p.geckoUrl);
-    }
-  }
-  return uncached;
-}
-
-function runBackgroundGeckoValidation(uncachedUrls) {
-  if (!uncachedUrls.length) return;
+// Marks the panel's GeckoTerminal links whose page does not exist, checking each page once.
+function checkGeckoPoolPages() {
   const panel = document.getElementById(POOL_ID);
   if (!panel) return;
-  uncachedUrls.forEach(function (url) {
-    checkGeckoPoolPageReachable(url).then(function (ok) {
-      if (ok) return;
-      var rows = panel.querySelectorAll('tr[data-gecko-url]');
-      for (var i = 0; i < rows.length; i++) {
-        if (rows[i].dataset.geckoUrl !== url) continue;
-        var cell = rows[i].querySelector('.dthelper-src-cell');
-        if (!cell || cell.querySelector('.dthelper-src-invalid')) continue;
-        var span = document.createElement('span');
-        span.className = 'dthelper-src-invalid';
-        span.title = 'Pool page not found on GeckoTerminal';
-        span.textContent = '❌';
-        var after = cell.querySelector('.dthelper-src-gt, .dthelper-src');
-        if (after && after.nextSibling) cell.insertBefore(span, after.nextSibling);
-        else if (after) after.insertAdjacentElement('afterend', span);
-        else cell.appendChild(span);
-      }
-    });
+  panel.querySelectorAll('a.dthelper-src-gt').forEach(function (link) {
+    const url = link.href;
+    const status = geckoPageStatus.get(url);
+    if (status === 'missing') {
+      link.classList.add('dthelper-src--missing');
+      link.title = 'Pool page not found on GeckoTerminal';
+    }
+    if (status) return;
+    geckoPageStatus.set(url, 'checking');
+    extensionFetch(url, { method: 'HEAD' }).then(function (res) {
+      // A rate limit says nothing about the pool: the next panel checks again.
+      if (res.status === 404 || res.status === 410) geckoPageStatus.set(url, 'missing');
+      else if (res.ok) geckoPageStatus.set(url, 'ok');
+      else geckoPageStatus.delete(url);
+      // The panel may have been redrawn meanwhile, so the link is looked up again.
+      if (geckoPageStatus.get(url) === 'missing') checkGeckoPoolPages();
+    }).catch(function () { geckoPageStatus.delete(url); });
   });
 }

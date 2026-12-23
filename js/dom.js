@@ -6,51 +6,39 @@ function getSiteFamily() {
   return 'etherscan';
 }
 
-function renderSourceIcons(sources, geckoUrl, dexUrl, geckoInvalid) {
-  if (!sources || !sources.length) return '—';
-  const parts = [];
-  const gtImg = `<img src="${escapeAttr(Gecko_FAVICON)}" alt="GT" class="dthelper-src-img" width="16" height="16">`;
-  const dxImg = `<img src="${escapeAttr(DEXSCREENER_FAVICON)}" alt="DX" class="dthelper-src-img" width="16" height="16">`;
-  if (sources.includes('geckoterminal')) {
-    const gt = geckoUrl
-      ? `<a class="dthelper-src dthelper-src-gt" href="${escapeAttr(geckoUrl)}" target="_blank" rel="noopener" title="GeckoTerminal">${gtImg}</a>`
-      : `<span class="dthelper-src dthelper-src-gt" title="GeckoTerminal">${gtImg}</span>`;
-    parts.push(gt);
-    if (geckoInvalid) {
-      parts.push('<span class="dthelper-src-invalid" title="Pool page not found on GeckoTerminal">❌</span>');
-    }
-  }
-  if (sources.includes('dexscreener')) {
-    const dx = dexUrl
-      ? `<a class="dthelper-src dthelper-src-dx" href="${escapeAttr(dexUrl)}" target="_blank" rel="noopener" title="Dexscreener">${dxImg}</a>`
-      : `<span class="dthelper-src dthelper-src-dx" title="Dexscreener">${dxImg}</span>`;
-    parts.push(dx);
-  }
-  return parts.length ? '<span class="dthelper-src-wrap">' + parts.join('') + '</span>' : '—';
+function renderSourceLink(kind, name, icon, url) {
+  const href = safeHttpsUrl(url);
+  if (!href) return '';
+  return `<a class="dthelper-src dthelper-src-${kind}" href="${escapeAttr(href)}" target="_blank" rel="noopener" title="${name}"><img src="${escapeAttr(icon)}" alt="${name}" class="dthelper-src-img" width="16" height="16"></a>`;
 }
 
 function isViewedFirst(p, tokenAddress) {
   const addr = (tokenAddress || '').toLowerCase();
-  if (!addr) return true;
-  return p.baseAddress === addr;
+  // Compared with the quote token, so a pool without token addresses keeps its own order.
+  return !addr || p.quoteAddress !== addr;
 }
 
 function buildPairAndComposition(p, tokenAddress) {
   const viewedFirst = isViewedFirst(p, tokenAddress);
-  const pair = viewedFirst
-    ? `${p.baseSymbol} / ${p.quoteSymbol}`
-    : `${p.quoteSymbol} / ${p.baseSymbol}`;
   const a1 = viewedFirst ? p.baseAmount : p.quoteAmount;
   const a2 = viewedFirst ? p.quoteAmount : p.baseAmount;
   const s1 = viewedFirst ? p.baseSymbol : p.quoteSymbol;
   const s2 = viewedFirst ? p.quoteSymbol : p.baseSymbol;
-  const composition =
-    a1 !== '—' && a2 !== '—' ? `${a1} ${s1} / ${a2} ${s2}` : (a1 !== '—' ? `${a1} ${s1}` : a2 !== '—' ? `${a2} ${s2}` : '—');
-  const line1 = a1 !== '—' ? escapeHtml(a1 + ' ' + s1) : '—';
-  const line2 = a2 !== '—' ? escapeHtml(a2 + ' ' + s2) : '—';
-  const compositionHtml =
-    `<span class="dthelper-pool-line">${line1}</span><br><span class="dthelper-pool-line">${line2}</span>`;
-  return { pair, composition, compositionHtml };
+  const pairHtml = `<span class="dthelper-strong">${escapeHtml(s1)}</span> <span class="dthelper-muted">/ ${escapeHtml(s2)}</span>`;
+  // Amounts and tokens in a column each, so they line up from pool to pool.
+  const lines = function (a, b) { return `<span class="dthelper-pool-line">${escapeHtml(a)}</span><span class="dthelper-pool-line">${escapeHtml(b)}</span>`; };
+  return { pairHtml, amountsHtml: lines(a1, a2), tokensHtml: lines(s1, s2) };
+}
+
+// Buys and sells of the last 24h, on both sides of a bar split in their proportion.
+function renderTrades(buys, sells) {
+  const share = Math.round((buys / (buys + sells)) * 100);
+  return `<span class="dthelper-trades-total">${formatCount(buys + sells)}</span>
+    <span class="dthelper-trades-split" title="${buys} buys, ${sells} sells">
+      <span class="dthelper-buys">${formatCount(buys)}</span>
+      <span class="dthelper-split-bar"><span style="width:${share}%"></span></span>
+      <span class="dthelper-sells">${formatCount(sells)}</span>
+    </span>`;
 }
 
 // notices: status lines of the pool sources, [{ kind: 'waiting' | 'failed', text, onRetry? }].
@@ -82,12 +70,12 @@ function createPoolNotices(notices) {
   return box;
 }
 
-function createPanelElement(pools, loading, error, tokenAddress, chainTheme, startCollapsed, notices) {
+function createPanelElement(pools, loading, tokenAddress, startCollapsed, notices) {
   notices = notices || [];
   const root = document.createElement('div');
   root.id = POOL_ID;
   root.className = 'dthelper-panel';
-  if (chainTheme) root.dataset.chain = chainTheme;
+  if (loading) root.dataset.loading = '1';
 
   const titleRow = document.createElement('div');
   titleRow.className = 'dthelper-title-row';
@@ -97,21 +85,29 @@ function createPanelElement(pools, loading, error, tokenAddress, chainTheme, sta
   const collapseBtn = document.createElement('button');
   collapseBtn.type = 'button';
   collapseBtn.className = 'dthelper-collapse-btn';
-  collapseBtn.setAttribute('aria-label', 'Collapse or expand');
-  collapseBtn.textContent = startCollapsed ? '+' : '−';
-  collapseBtn.dataset.expanded = startCollapsed ? '0' : '1';
-  if (startCollapsed) root.classList.add('dthelper-collapsed');
+  function setCollapsed(collapsed) {
+    root.classList.toggle('dthelper-collapsed', collapsed);
+    collapseBtn.textContent = collapsed ? '+' : '−';
+    collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+    collapseBtn.setAttribute('aria-label', collapsed ? 'Show liquidity pools' : 'Hide liquidity pools');
+  }
+  setCollapsed(startCollapsed);
   titleRow.appendChild(title);
+  const confirmed = pools.filter(function (p) { return !isUnconfirmedPool(p); });
+  if (confirmed.length) {
+    const total = document.createElement('span');
+    total.className = 'dthelper-figure dthelper-total';
+    total.title = 'Liquidity of the pools shown' + (confirmed.length < pools.length ? ', without those only GeckoTerminal has and nobody traded in 24h' : '');
+    total.textContent = formatUsd(confirmed.reduce(function (sum, p) { return sum + p.liquidityUsd; }, 0));
+    titleRow.appendChild(total);
+  }
   titleRow.appendChild(collapseBtn);
-  appendHyperliquidBadge(titleRow, tokenAddress);
 
   const content = document.createElement('div');
   content.className = 'dthelper-content';
 
-  if (error) {
-    content.innerHTML = `<div class="dthelper-message dthelper-error">${escapeHtml(error)}</div>`;
-  } else if (loading) {
-    content.innerHTML = '<div class="dthelper-message dthelper-loading">Loading…</div>';
+  if (loading) {
+    content.innerHTML = '<div class="dthelper-message">Loading…</div>';
   } else if (!pools.length) {
     // With a source still failing or retrying, "No pools" would not be true.
     if (!notices.length) content.innerHTML = '<div class="dthelper-message">No pools found.</div>';
@@ -122,10 +118,10 @@ function createPanelElement(pools, loading, error, tokenAddress, chainTheme, sta
       <thead>
         <tr>
           <th>Pair</th>
-          <th>Liquidity</th>
-          <th>Pool</th>
-          <th>Vol 24h</th>
-          <th>Trades 24h</th>
+          <th class="dthelper-num">Liquidity</th>
+          <th class="dthelper-center" colspan="2">In pool</th>
+          <th class="dthelper-num">24h volume</th>
+          <th class="dthelper-center">24h trades</th>
           <th>DEX</th>
           <th>Source</th>
         </tr>
@@ -133,31 +129,33 @@ function createPanelElement(pools, loading, error, tokenAddress, chainTheme, sta
       <tbody></tbody>
     `;
     const tbody = table.querySelector('tbody');
+    const largest = Math.max.apply(null, (confirmed.length ? confirmed : pools).map(function (p) { return p.liquidityUsd; })) || 1;
     for (const p of pools) {
-      const { pair, compositionHtml } = buildPairAndComposition(p, tokenAddress);
+      const { pairHtml, amountsHtml, tokensHtml } = buildPairAndComposition(p, tokenAddress);
       const row = document.createElement('tr');
-      if (p.url) {
-        row.dataset.href = p.url;
+      const href = safeHttpsUrl(p.geckoUrl) || safeHttpsUrl(p.dexUrl);
+      if (href) {
+        row.dataset.href = href;
         row.className = 'dthelper-row-link';
       }
-      if (p.geckoUrl) row.dataset.geckoUrl = p.geckoUrl;
-      const sourceIcons = renderSourceIcons(p.sources, p.geckoUrl, p.dexUrl, p.geckoInvalid);
+      const sourceIcons = renderSourceLink('gt', 'GeckoTerminal', GECKO_FAVICON, p.geckoUrl) + renderSourceLink('dx', 'Dexscreener', DEXSCREENER_FAVICON, p.dexUrl);
       const buys = p.buys24h || 0;
       const sells = p.sells24h || 0;
       const trades = buys + sells;
       const vol = p.volume24h || 0;
       if (vol <= 0 && trades <= 0) row.classList.add('dthelper-row-inactive');
-      const volHtml = vol > 0 ? formatUsd(vol) : '<span class="dthelper-muted" title="No trading volume in the last 24h">—</span>';
+      const volHtml = vol > 0 ? escapeHtml(formatUsd(vol)) : '<span class="dthelper-muted" title="No trading volume in the last 24h">—</span>';
       const tradesHtml = trades > 0
-        ? `<span class="dthelper-trades-total">${formatCount(trades)}</span><br><span class="dthelper-trades-split"><span class="dthelper-buys" title="Buys">${formatCount(buys)} B</span> / <span class="dthelper-sells" title="Sells">${formatCount(sells)} S</span></span>`
+        ? renderTrades(buys, sells)
         : '<span class="dthelper-muted" title="No trades in the last 24h">—</span>';
       row.innerHTML = `
-        <td class="dthelper-pair-cell">${escapeHtml(pair)}</td>
-        <td class="dthelper-liquidity-cell">${formatUsd(p.liquidityUsd)}</td>
-        <td class="dthelper-pool-cell">${compositionHtml}</td>
-        <td class="dthelper-vol-cell">${volHtml}</td>
-        <td class="dthelper-trades-cell">${tradesHtml}</td>
-        <td class="dthelper-dex-cell">${escapeHtml(toHumanDex(p.dex))}</td>
+        <td>${pairHtml}</td>
+        <td class="dthelper-num dthelper-liquidity">${escapeHtml(formatUsd(p.liquidityUsd))}<span class="dthelper-share-bar"><span style="width:${Math.min(p.liquidityUsd / largest, 1) * 100}%"></span></span></td>
+        <td class="dthelper-num dthelper-amounts">${amountsHtml}</td>
+        <td class="dthelper-tokens">${tokensHtml}</td>
+        <td class="dthelper-num dthelper-strong">${volHtml}</td>
+        <td class="dthelper-center">${tradesHtml}</td>
+        <td>${escapeHtml(toHumanDex(p.dex))}</td>
         <td class="dthelper-src-cell">${sourceIcons}</td>
       `;
       tbody.appendChild(row);
@@ -173,62 +171,15 @@ function createPanelElement(pools, loading, error, tokenAddress, chainTheme, sta
   if (notices.length) content.insertBefore(createPoolNotices(notices), content.firstChild);
 
   collapseBtn.addEventListener('click', function () {
-    const isCurrentlyCollapsed = root.classList.contains('dthelper-collapsed');
-    if (!isCurrentlyCollapsed) {
-      const rect = root.getBoundingClientRect();
-      root.style.width = rect.width + 'px';
-      root.classList.add('dthelper-collapsed');
-      collapseBtn.dataset.expanded = '0';
-      collapseBtn.textContent = '+';
-    } else {
-      root.classList.remove('dthelper-collapsed');
-      collapseBtn.dataset.expanded = '1';
-      collapseBtn.textContent = '−';
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () {
-          const rect = root.getBoundingClientRect();
-          root.style.width = rect.width + 'px';
-        });
-      });
-    }
+    const collapse = !root.classList.contains('dthelper-collapsed');
+    // Collapsed, the panel keeps the width its table had.
+    root.style.width = collapse ? root.getBoundingClientRect().width + 'px' : '';
+    setCollapsed(collapse);
   });
 
   root.appendChild(titleRow);
   root.appendChild(content);
   return root;
-}
-
-// Hyperliquid spot token for the token on this page, set once the lookup returns.
-// The pools panel is re-created while loading, so the badge is re-added from here.
-var hyperliquidSpot = null;
-
-function setHyperliquidSpot(tokenAddress, info) {
-  hyperliquidSpot = info ? { address: String(tokenAddress || '').toLowerCase(), info: info } : null;
-  const panel = document.getElementById(POOL_ID);
-  const titleRow = panel ? panel.querySelector('.dthelper-title-row') : null;
-  if (titleRow) appendHyperliquidBadge(titleRow, tokenAddress);
-}
-
-function appendHyperliquidBadge(titleRow, tokenAddress) {
-  if (!titleRow || titleRow.querySelector('.dthelper-hl-badge')) return;
-  if (!hyperliquidSpot || hyperliquidSpot.address !== String(tokenAddress || '').toLowerCase()) return;
-  const info = hyperliquidSpot.info;
-  const lines = ['Tradable on Hyperliquid Spot as ' + info.name + (info.fullName && info.fullName !== info.name ? ' (' + info.fullName + ')' : '')];
-  info.pairs.slice(0, 3).forEach(function (p) {
-    lines.push(p.name + ': ' + (p.volume24h > 0 ? formatUsd(p.volume24h) + ' 24h volume' : 'no trades in 24h'));
-  });
-  lines.push('Move it from HyperEVM to HyperCore spot to trade');
-
-  const badge = document.createElement('a');
-  badge.className = 'dthelper-hl-badge' + (info.volume24h > 0 ? '' : ' dthelper-hl-badge--inactive');
-  badge.href = info.url;
-  badge.target = '_blank';
-  badge.rel = 'noopener';
-  badge.title = lines.join('\n');
-  badge.textContent = 'HL Spot';
-  const title = titleRow.querySelector('.dthelper-title');
-  if (title) title.insertAdjacentElement('afterend', badge);
-  else titleRow.insertBefore(badge, titleRow.firstChild);
 }
 
 function findSolscanTitleBlock() {
@@ -287,6 +238,8 @@ function injectPanel(panelEl) {
   if (!wrapper) {
     wrapper = document.createElement('div');
     wrapper.id = WRAPPER_ID;
+    // Picks the chain's colour (content.css).
+    wrapper.dataset.chain = getScannerConfig().cexChain;
     wrapper.className = 'dthelper-wrapper' + (getSiteFamily() === 'etherscan' ? ' dthelper-wrapper-evm' : '');
     var point = findInsertionPoint();
     if (point) {
@@ -300,7 +253,7 @@ function injectPanel(panelEl) {
   if (existing) {
     existing.replaceWith(panelEl);
   } else if (panelEl.id === POOL_ID) {
-    // First in the wrapper, in a row of its own that the CEX box joins (cex.js).
+    // First in the wrapper, in a row of its own that the side card joins (cex.js).
     var row = wrapper.querySelector('.dthelper-pools-row');
     if (!row) {
       row = document.createElement('div');
@@ -315,8 +268,8 @@ function injectPanel(panelEl) {
     applyEvmWrapperMargin(wrapper);
     ensureEvmResizeListener();
   }
-  // The CEX box sits next to the pools panel and takes its height (cex.js).
-  if (panelEl.id === POOL_ID && typeof layoutCex === 'function') layoutCex();
+  // The side card sits next to the pools panel and takes its height (cex.js).
+  if (panelEl.id === POOL_ID) layoutCex();
 }
 
 function findTxHashInsertionPoint() {
@@ -339,8 +292,8 @@ function findTxHashInsertionPoint() {
 }
 
 function createSearchAtSection(txHash) {
-  if (!txHash || typeof BRIDGE_SCANNERS === 'undefined') return null;
   var wrap = document.createElement('div');
+  wrap.id = SEARCH_AT_ID;
   wrap.className = 'dthelper-search-at' + (window.location.hostname === 'solscan.io' ? ' dthelper-search-at--solscan' : '');
   var label = document.createElement('span');
   label.className = 'dthelper-search-at-label';
@@ -348,15 +301,14 @@ function createSearchAtSection(txHash) {
   var btnRow = document.createElement('div');
   btnRow.className = 'dthelper-search-at-buttons';
   BRIDGE_SCANNERS.forEach(function (b) {
-    var href = typeof b.url === 'function' ? b.url(txHash) : (b.url || '#');
     var a = document.createElement('a');
-    a.href = href;
+    a.href = b.url(txHash);
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.className = 'dthelper-bridge-btn';
     a.title = b.name;
     var img = document.createElement('img');
-    img.src = (b.logo && b.logo.startsWith('http') ? b.logo : (b.logo ? chrome.runtime.getURL(b.logo) : ''));
+    img.src = chrome.runtime.getURL(b.logo);
     img.alt = b.name;
     img.className = 'dthelper-bridge-btn-img';
     img.onerror = function () {
@@ -373,14 +325,10 @@ function createSearchAtSection(txHash) {
   return wrap;
 }
 
-function createHoneypotPanelElement(result, loading, error, chainTheme, provider) {
-  const honeypotUrl = provider && provider.url ? provider.url : '';
-  const providerName = provider && provider.name ? provider.name : 'honeypot.is';
-  const providerIcon = provider && provider.icon ? provider.icon : HONEYPOT_FAVICON;
+function createHoneypotPanelElement(result, loading, error, provider) {
   const root = document.createElement('div');
   root.id = HONEYPOT_ID;
   root.className = 'dthelper-tax-inline';
-  if (chainTheme) root.dataset.chain = chainTheme;
 
   const tooltipParts = [];
   if (result) {
@@ -398,23 +346,21 @@ function createHoneypotPanelElement(result, loading, error, chainTheme, provider
   } else if (!result) {
     inner = '<span class="dthelper-tax-msg dthelper-muted">No tax data</span>';
   } else {
-    const item = (label, v) => `<span class="dthelper-tax-item"><span class="dthelper-tax-label">${label}</span><span class="dthelper-tax-value ${taxLevelClass(v)}">${escapeHtml(formatTaxPct(v))}</span></span>`;
+    const item = (label, v, isTransfer) => `<span class="dthelper-tax-item"><span class="dthelper-tax-label">${label}</span><span class="dthelper-tax-value ${taxLevelClass(v, isTransfer)}">${escapeHtml(formatTaxPct(v))}</span></span>`;
     const parts = [];
     if (result.isHoneypot) {
-      parts.push(`<span class="dthelper-tax-badge dthelper-tax-badge-bad" title="${escapeAttr(result.honeypotReason || providerName + ' flagged this token as a honeypot')}">HONEYPOT</span>`);
+      parts.push(`<span class="dthelper-tax-badge dthelper-tax-badge-bad" title="${escapeAttr(result.honeypotReason || provider.name + ' flagged this token as a honeypot')}">Honeypot</span>`);
     } else if (!result.simulationSuccess) {
       const failMsg = (result.simulationError || 'Simulation failed') + (result.triedPairs > 1 ? ' (tried ' + result.triedPairs + ' pools)' : '');
-      const failLabel = provider && provider.id === 'goplus' ? 'NO TAX DATA' : 'SIM FAILED';
+      const failLabel = provider.id === 'goplus' ? 'No tax data' : 'Simulation failed';
       parts.push(`<span class="dthelper-tax-badge dthelper-tax-badge-warn" title="${escapeAttr(failMsg)}">${failLabel}</span>`);
     }
     parts.push(item('Buy', result.buyTax), item('Sell', result.sellTax));
-    if (result.transferTax != null || (provider && provider.id === 'honeypot')) parts.push(item('Transfer', result.transferTax));
+    if (result.transferTax != null || provider.id === 'honeypot') parts.push(item('Transfer', result.transferTax, true));
     inner = parts.join('');
   }
 
-  const link = honeypotUrl
-    ? `<a class="dthelper-tax-link" href="${escapeAttr(honeypotUrl)}" target="_blank" rel="noopener" title="${escapeAttr(['Taxes by ' + providerName].concat(tooltipParts).join('\n'))}"><img src="${escapeAttr(providerIcon)}" alt="${escapeAttr(providerName)}" class="dthelper-src-img" width="14" height="14"></a>`
-    : '';
+  const link = `<a class="dthelper-tax-link" href="${escapeAttr(provider.url)}" target="_blank" rel="noopener" title="${escapeAttr(['Taxes by ' + provider.name].concat(tooltipParts).join('\n'))}"><img src="${escapeAttr(provider.icon)}" alt="${escapeAttr(provider.name)}" class="dthelper-src-img" width="16" height="16"></a>`;
   root.innerHTML = link + inner;
   return root;
 }

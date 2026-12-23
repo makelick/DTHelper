@@ -8,7 +8,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/([A-HJ-NP-Za-km-z1-9]{32,44})/,
     cexChain: 'solana',
     coingeckoPlatform: 'solana',
-    theme: 'solana',
   },
   'etherscan.io': {
     taxProvider: 'honeypot',
@@ -19,7 +18,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'ethereum',
     coingeckoPlatform: 'ethereum',
-    theme: 'ethereum',
   },
   'bscscan.com': {
     taxProvider: 'honeypot',
@@ -30,7 +28,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'bsc',
     coingeckoPlatform: 'binance-smart-chain',
-    theme: 'bsc',
   },
   'polygonscan.com': {
     taxProvider: 'goplus',
@@ -40,7 +37,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'polygon',
     coingeckoPlatform: 'polygon-pos',
-    theme: 'polygon',
   },
   'basescan.org': {
     taxProvider: 'honeypot',
@@ -51,7 +47,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'base',
     coingeckoPlatform: 'base',
-    theme: 'base',
   },
   'arbiscan.io': {
     taxProvider: 'goplus',
@@ -61,7 +56,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'arbitrum',
     coingeckoPlatform: 'arbitrum-one',
-    theme: 'arbitrum',
   },
   'snowscan.xyz': {
     taxProvider: 'goplus',
@@ -71,7 +65,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'avalanche',
     coingeckoPlatform: 'avalanche',
-    theme: 'avalanche',
   },
   'optimistic.etherscan.io': {
     taxProvider: 'goplus',
@@ -81,7 +74,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'optimism',
     coingeckoPlatform: 'optimistic-ethereum',
-    theme: 'optimism',
   },
   'uniscan.xyz': {
     taxProvider: 'goplus',
@@ -91,7 +83,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'unichain',
     coingeckoPlatform: 'unichain',
-    theme: 'unichain',
   },
   'berascan.com': {
     taxProvider: 'goplus',
@@ -101,7 +92,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'berachain',
     coingeckoPlatform: 'berachain',
-    theme: 'berachain',
   },
   'gnosisscan.io': {
     taxProvider: 'goplus',
@@ -111,7 +101,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'gnosis',
     coingeckoPlatform: 'xdai',
-    theme: 'gnosis',
   },
   'sonicscan.org': {
     taxProvider: 'goplus',
@@ -121,7 +110,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'sonic',
     coingeckoPlatform: 'sonic',
-    theme: 'sonic',
   },
   'hyperevmscan.io': {
     geckoNetwork: 'hyperevm',
@@ -130,7 +118,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'hyperevm',
     coingeckoPlatform: 'hyperevm',
-    theme: 'hyperevm',
   },
   'robin.etherscan.io': {
     taxProvider: 'goplus',
@@ -140,7 +127,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'robinhood',
     coingeckoPlatform: 'robinhood',
-    theme: 'robinhood',
   },
   'arc.etherscan.io': {
     taxProvider: 'goplus',
@@ -150,7 +136,6 @@ const SCANNER_CONFIG = {
     tokenPathPattern: /^\/token\/(0x[a-fA-F0-9]{40})/,
     cexChain: 'arc',
     coingeckoPlatform: 'arc',
-    theme: 'arc',
   },
 };
 
@@ -177,9 +162,9 @@ function getTxPageContext() {
   const config = getScannerConfig();
   if (!config) return null;
   const path = getNormalizedPathname();
-  const evmMatch = path.match(/^\/tx\/(0x[a-fA-F0-9]{64})$/);
+  const evmMatch = path.match(/^\/tx\/(0x[a-fA-F0-9]{64})\/?$/);
   if (evmMatch) return { txHash: evmMatch[1], config };
-  const solMatch = path.match(/^\/tx\/([A-HJ-NP-Za-km-z1-9]{32,88})$/);
+  const solMatch = path.match(/^\/tx\/([A-HJ-NP-Za-km-z1-9]{32,88})\/?$/);
   if (solMatch) return { txHash: solMatch[1], config };
   return null;
 }

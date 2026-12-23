@@ -1,32 +1,8 @@
 'use strict';
 
-function getShowCardDefault(cb) {
-  try {
-    chrome.storage.local.get([STORAGE_SHOW_CARD], function (r) {
-      cb(r[STORAGE_SHOW_CARD] !== false);
-    });
-  } catch (err) {
-    cb(true);
-  }
-}
-
-function getExpandedDefault(cb) {
-  try {
-    chrome.storage.local.get([STORAGE_EXPANDED], function (r) {
-      cb(r[STORAGE_EXPANDED] !== false);
-    });
-  } catch (err) {
-    cb(true);
-  }
-}
-
 // Bumped on every new pools load and when the panel is removed, so the retries of an older
 // token page (Solscan navigates without reloading) stop and never draw into the new panel.
 var poolLoadSeq = 0;
-
-function sleep(ms) {
-  return new Promise(function (r) { setTimeout(r, ms); });
-}
 
 // Runs request() until it succeeds. A rate-limited source is asked again after short, growing
 // pauses (see RATE_LIMIT_* in constants.js), so its pools show as soon as it answers again;
@@ -56,22 +32,6 @@ async function requestWithRetry(request, isCurrent, onRateLimited) {
   }
 }
 
-// Draws the pools panel, keeping the collapsed state the user left it in.
-function showPoolsPanel(pools, notices, address, chainTheme, isCurrent) {
-  function build(collapsed) {
-    if (!isCurrent()) return;
-    const existing = document.getElementById(POOL_ID);
-    const panel = createPanelElement(pools, false, null, address, chainTheme, collapsed, notices);
-    if (collapsed && existing && existing.style.width) panel.style.width = existing.style.width;
-    const uncachedGeckoUrls = applyGeckoInvalidCache(pools);
-    injectPanel(panel);
-    runBackgroundGeckoValidation(uncachedGeckoUrls);
-  }
-  const existing = document.getElementById(POOL_ID);
-  if (existing) build(existing.classList.contains('dthelper-collapsed'));
-  else getExpandedDefault(function (expanded) { build(!expanded); });
-}
-
 function poolSourceNotice(s, retry) {
   if (s.status === 'waiting') return { kind: 'waiting', text: s.name + ' is rate-limiting requests, retrying…' };
   if (s.status === 'retrying') return { kind: 'waiting', text: 'Retrying ' + s.name + '…' };
@@ -86,23 +46,16 @@ async function loadAndShowPools(ctx) {
   const { address, config } = ctx;
   const seq = ++poolLoadSeq;
   const isCurrent = function () { return seq === poolLoadSeq; };
-  const chainTheme = config.theme || 'default';
-  const host = window.location.hostname || '';
-  const debug = await getDebugFlag().catch(function () { return false; });
-  const t0 = performance.now();
-  debugLog(debug, 'start', { host: host, token: address ? address.slice(0, 10) + '…' : '—' });
+  const collapsedByDefault = (await storageGet(STORAGE_EXPANDED)) === false;
+  if (!isCurrent()) return;
 
   // status: off (chain not covered), loading (first request), waiting (rate-limited, retrying
   // by itself), retrying (after the Retry button), ok, failed.
   const gecko = { name: 'GeckoTerminal', status: config.geckoNetwork ? 'loading' : 'off', pools: [], error: null };
   const dex = { name: 'Dexscreener', status: config.dexscreenerChainId ? 'loading' : 'off', pools: [], error: null };
   var shown = false;
-  var reported = false;
 
-  getExpandedDefault(function (expanded) {
-    if (!isCurrent() || shown) return;
-    injectPanel(createPanelElement([], true, null, address, chainTheme, !expanded));
-  });
+  injectPanel(createPanelElement([], true, address, collapsedByDefault));
 
   function render() {
     if (!isCurrent()) return;
@@ -114,15 +67,13 @@ async function loadAndShowPools(ctx) {
       poolSourceNotice(gecko, function () { retrySource(gecko, loadGecko); }),
       poolSourceNotice(dex, function () { retrySource(dex, loadDex); }),
     ].filter(Boolean);
-    showPoolsPanel(merged, notices, address, chainTheme, isCurrent);
-    const failed = gecko.status === 'failed' || dex.status === 'failed';
-    if (!reported && (debug || failed) && gecko.status !== 'waiting' && dex.status !== 'waiting') {
-      reported = true;
-      console.log('[DTHelper] Report (copy for bug report):', 'host=' + host + ' token=' + (address ? address.slice(0, 12) + '…' : '—') +
-        ' gecko=' + gecko.status + (gecko.error ? '(' + gecko.error.message + ')' : '') +
-        ' dexscreener=' + dex.status + (dex.error ? '(' + dex.error.message + ')' : '') +
-        ' totalMs=' + Math.round(performance.now() - t0) + ' pools=' + merged.length);
-    }
+    // Redrawn, the panel stays collapsed or expanded as the user left it.
+    const existing = document.getElementById(POOL_ID);
+    const collapsed = existing ? existing.classList.contains('dthelper-collapsed') : collapsedByDefault;
+    const panel = createPanelElement(merged, false, address, collapsed, notices);
+    if (collapsed && existing) panel.style.width = existing.style.width;
+    injectPanel(panel);
+    checkGeckoPoolPages();
   }
 
   // Settles once Dexscreener's first request is answered (or refused), so GeckoTerminal knows
@@ -140,11 +91,9 @@ async function loadAndShowPools(ctx) {
       );
       dex.status = 'ok';
       dex.error = null;
-      debugLog(debug, 'Dexscreener', 'pools=' + dex.pools.length);
     } catch (e) {
       dex.status = 'failed';
       dex.error = e;
-      logError('Dexscreener', e && e.message ? e.message : 'Failed to fetch', null, 'fetchDexscreenerPools');
     }
     dexAnswered();
     render();
@@ -164,11 +113,9 @@ async function loadAndShowPools(ctx) {
       gecko.pools = pools;
       gecko.status = 'ok';
       gecko.error = null;
-      debugLog(debug, 'GeckoTerminal', 'pools=' + pools.length + ', amounts requested for ' + missing.length);
     } catch (e) {
       gecko.status = 'failed';
       gecko.error = e;
-      logError('GeckoTerminal', e && e.message ? e.message : 'Failed to fetch', null, 'fetchGeckoTerminalPools');
     }
     render();
   }
@@ -211,97 +158,73 @@ async function loadAndShowHoneypot(ctx) {
   const { address, config } = ctx;
   const provider = getTaxProvider(config, address);
   if (!provider) return;
-  const chainTheme = config.theme || 'default';
-  injectHoneypotPanel(createHoneypotPanelElement(null, true, null, chainTheme, provider));
+  injectHoneypotPanel(createHoneypotPanelElement(null, true, null, provider));
   let result = null;
   let error = null;
   try {
     result = await provider.fetch();
   } catch (e) {
     error = e && e.message && e.message !== 'Failed to fetch' ? e.message : 'Failed to load ' + provider.name + ' data';
-    logError(provider.name, error, e, 'fetchTaxes');
   }
-  injectHoneypotPanel(createHoneypotPanelElement(result, false, error, chainTheme, provider));
+  injectHoneypotPanel(createHoneypotPanelElement(result, false, error, provider));
 }
 
-async function loadAndShowHyperliquidSpot(ctx) {
-  const { address, config } = ctx;
-  if (!config.hyperliquidSpot) return;
-  try {
-    setHyperliquidSpot(address, await fetchHyperliquidSpotToken(address));
-  } catch (e) {
-    logError('Hyperliquid', e && e.message ? e.message : 'Failed to fetch', e, 'fetchHyperliquidSpotToken');
-  }
-}
-
-function removeInjectedPanel() {
+function removeInjected() {
   poolLoadSeq++;
   resetCex();
-  var wrapper = document.getElementById(WRAPPER_ID);
-  if (wrapper) wrapper.remove();
-}
-
-function run() {
-  var txCtx = typeof getTxPageContext !== 'undefined' ? getTxPageContext() : null;
-  if (txCtx) {
-    runTxPage(txCtx);
-    return;
-  }
-  getShowCardDefault(function (showCard) {
-    if (!showCard) return;
-    const ctx = getTokenPageContext();
-    if (!ctx) {
-      removeInjectedPanel();
-      return;
-    }
-    ensureInsertionPoint(function () {
-      loadAndShowPools(ctx);
-      loadAndShowCex(ctx);
-      loadAndShowHoneypot(ctx);
-      loadAndShowHyperliquidSpot(ctx);
-    });
+  [WRAPPER_ID, SEARCH_AT_ID].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
   });
 }
 
-function setupSpaNavigationListener() {
+// Calls find() until it returns something, for up to 5 s while the page is still rendering.
+async function waitForElement(find, isCurrent) {
+  for (let attempt = 0; attempt < 20 && isCurrent(); attempt++) {
+    const found = find();
+    if (found) return found;
+    await sleep(250);
+  }
+  return null;
+}
+
+// Bumped on every navigation, so waiting for an older page's elements stops.
+var runSeq = 0;
+
+async function run() {
+  const seq = ++runSeq;
+  const isCurrent = function () { return seq === runSeq; };
+  const tx = getTxPageContext();
+  const token = tx ? null : getTokenPageContext();
+  removeInjected();
+  if (tx) {
+    const point = await waitForElement(findTxHashInsertionPoint, isCurrent);
+    if (point && isCurrent()) point.refEl.insertAdjacentElement(point.position, createSearchAtSection(tx.txHash));
+    return;
+  }
+  if (!token || (await storageGet(STORAGE_SHOW_CARD)) === false) return;
+  // Without its usual place on the page the panel goes to the top (injectPanel).
+  const point = await waitForElement(findInsertionPoint, isCurrent);
+  if (!isCurrent()) return;
+  // Cloudflare's "verifying you are human" page has the same address and reloads once it is done.
+  if (!point && document.querySelector('script[src*="/cdn-cgi/challenge-platform/"]')) return;
+  loadAndShowPools(token);
+  loadAndShowCex(token);
+  loadAndShowHoneypot(token);
+}
+
+// Solscan navigates without reloading. Its history calls happen in the page's own JavaScript world,
+// out of a content script's reach, so the path is polled.
+function watchNavigation() {
   if (getSiteFamily() !== 'solscan') return;
   var lastPath = getNormalizedPathname();
-  function onRouteChange() {
-    var current = getNormalizedPathname();
-    if (current === lastPath) return;
-    lastPath = current;
+  setInterval(function () {
+    const path = getNormalizedPathname();
+    if (path === lastPath) return;
+    lastPath = path;
     run();
-  }
-  var _pushState = history.pushState;
-  var _replaceState = history.replaceState;
-  history.pushState = function () {
-    _pushState.apply(this, arguments);
-    onRouteChange();
-  };
-  history.replaceState = function () {
-    _replaceState.apply(this, arguments);
-    onRouteChange();
-  };
-  window.addEventListener('popstate', onRouteChange);
-  setInterval(onRouteChange, 800);
+  }, 800);
 }
 
-function runTxPage(txCtx) {
-  function tryInject(attempts) {
-    attempts = attempts || 0;
-    var point = findTxHashInsertionPoint();
-    if (point) {
-      var section = createSearchAtSection(txCtx.txHash);
-      if (section) point.refEl.insertAdjacentElement(point.position, section);
-      return;
-    }
-    if (attempts >= 20) return;
-    setTimeout(function () { tryInject(attempts + 1); }, 250);
-  }
-  tryInject(0);
-}
-
-if (typeof getTokenPageContext !== 'undefined' || typeof getTxPageContext !== 'undefined') {
-  run();
-  setupSpaNavigationListener();
-}
+run();
+watchNavigation();

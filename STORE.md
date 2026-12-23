@@ -13,11 +13,11 @@ DT Helper adds the on-chain context you usually open three other tabs for, right
 
 On every token page it shows the largest pools for that token, merged from GeckoTerminal and Dexscreener by pool address.
 
-On HyperEVM token pages an "HL Spot" badge shows when the token can be moved to HyperCore and traded on Hyperliquid spot, even if it has little DEX liquidity.
+A highlighted Hyperliquid tag shows when the token trades on Hyperliquid spot; on HyperEVM token pages, when the token can be moved to HyperCore and traded on Hyperliquid spot, even if it has little DEX liquidity.
 
-Next to the pools table it lists the centralized exchanges that trade the token, with deposit and withdrawal status where the exchange publishes it.
+Next to the pools table it lists the centralized exchanges that trade the token, with deposit and withdrawal status where the exchange publishes it, and a small 7-day price chart.
 
-Under the token contract address it adds a compact row with buy / sell / transfer tax and a HONEYPOT warning.
+Under the token contract address it adds a compact row with buy / sell / transfer tax and a honeypot warning.
 
 On transaction pages it adds "Search at" buttons that open the same hash in popular bridge explorers.
 
@@ -25,11 +25,11 @@ Privacy
 No accounts, no tracking. The extension only sends the token address from the page URL to public APIs.
 
 ## Single purpose
-Show liquidity pools, exchange listings and token taxes for the token open on a block explorer page.
+Show liquidity pools, exchange listings, price and token taxes for the token open on a block explorer page.
 
 ## Permission justifications
 
-storage: saves the three settings from the popup.
+storage: saves the two settings from the popup.
 
 Host permissions: the explorer sites run the content script that adds the pools card and tax row to token pages and the bridge buttons to transaction pages. The API hosts (GeckoTerminal, Dexscreener, honeypot.is, GoPlus, Hyperliquid, KuCoin, MEXC) return pool, tax, spot token and exchange listing data. Requests go from the service worker without cookies.
 

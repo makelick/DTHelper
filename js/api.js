@@ -1,81 +1,52 @@
 'use strict';
 
+// Requests go through the service worker (background.js), which is not bound by the page's CORS.
 function extensionFetch(url, options) {
   return new Promise(function (resolve, reject) {
-    chrome.runtime.sendMessage(
-      { type: 'fetch', url: url, options: { method: options.method || 'GET', headers: options.headers || {}, body: options.body } },
-      function (response) {
-        if (chrome.runtime.lastError) {
-          reject(new TypeError('Failed to fetch'));
-          return;
-        }
-        if (response && response.error) {
-          reject(new TypeError('Failed to fetch'));
-          return;
-        }
-        resolve({ ok: response.ok, status: response.status, body: response.body, retryAfter: response.retryAfter || null });
-      }
-    );
+    chrome.runtime.sendMessage({ type: 'fetch', url: url, options: options || {} }, function (response) {
+      if (chrome.runtime.lastError || !response || response.error) reject(new TypeError('Failed to fetch'));
+      else resolve(response);
+    });
   });
 }
 
 const GECKO_HEADERS = { Accept: 'application/json;version=20230203' };
 
-// Error from a pool source. rateLimited: the API answered 429 and will answer again shortly.
-function poolSourceError(source, status, message) {
+// rateLimited: the API answered 429 and will answer again shortly.
+function sourceError(status, message) {
   const e = new Error(message || (status === 429 ? 'Rate limit' : status ? 'HTTP ' + status : 'Failed to fetch'));
-  e.source = source;
   e.status = status || 0;
   e.rateLimited = status === 429;
   return e;
 }
 
-// The token's top pools from GeckoTerminal, without token amounts (see fetchGeckoTerminalComposition).
-// Throws poolSourceError when the list cannot be loaded.
-async function fetchGeckoTerminalPools(network, tokenAddress) {
-  if (!network) return [];
-  const listUrl = `${Gecko_BASE}/networks/${network}/tokens/${tokenAddress}/pools`;
+// The parsed answer of a source; null on a 404 (the source does not know the token).
+// Throws sourceError on anything else that is not a JSON answer.
+async function fetchSourceJson(url, options) {
   var res;
   try {
-    res = await extensionFetch(listUrl, { headers: GECKO_HEADERS });
+    res = await extensionFetch(url, options);
   } catch (e) {
-    logError('GeckoTerminal', 'List fetch failed', e, listUrl);
-    throw poolSourceError('GeckoTerminal', 0);
+    throw sourceError(0);
   }
-  // 404: GeckoTerminal does not know the token, so it has no pools for it.
-  if (res.status === 404) return [];
-  if (!res.ok) {
-    // A 429 is retried by requestWithRetry, which logs it if the source stays limited.
-    if (res.status !== 429) logError('GeckoTerminal', 'List response not ok', null, listUrl, res.status);
-    throw poolSourceError('GeckoTerminal', res.status);
-  }
-  var json;
+  if (res.status === 404) return null;
+  if (!res.ok) throw sourceError(res.status);
   try {
-    json = JSON.parse(res.body);
+    return JSON.parse(res.body);
   } catch (e) {
-    logError('GeckoTerminal', 'List response is not JSON', e, listUrl);
-    throw poolSourceError('GeckoTerminal', res.status, 'Invalid response');
+    throw sourceError(res.status, 'Invalid response');
   }
-  const data = json.data || [];
-  const included = json.included || [];
+}
 
-  const tokenMap = new Map();
-  included.forEach((inc) => {
-    if (inc.type === 'token')
-      tokenMap.set(inc.id, inc.attributes?.symbol || inc.attributes?.address || '—');
-  });
-
-  return data.slice(0, MAX_POOLS).map((p) => {
+// The token's pools from GeckoTerminal, without token amounts (see fetchGeckoTerminalComposition).
+// They come ordered by volume, so all of them are kept: mergePools picks the largest.
+async function fetchGeckoTerminalPools(network, tokenAddress) {
+  const json = await fetchSourceJson(`${GECKO_BASE}/networks/${network}/tokens/${tokenAddress}/pools`, { headers: GECKO_HEADERS });
+  return ((json && json.data) || []).map((p) => {
     const att = p.attributes || {};
     const name = att.name || '';
     const rel = p.relationships || {};
-    const dexId = rel.dex?.data?.id;
-    let pairStr = name.replace(/\s*\d+(?:\.\d+)?\s*%\s*$/, '').trim() || '—';
-    if (pairStr === '—' && (rel.base_token?.data?.id || rel.quote_token?.data?.id)) {
-      const baseSym = tokenMap.get(rel.base_token?.data?.id) || '—';
-      const quoteSym = tokenMap.get(rel.quote_token?.data?.id) || '—';
-      pairStr = `${baseSym} / ${quoteSym}`;
-    }
+    const pairStr = name.replace(/\s*\d+(?:\.\d+)?\s*%\s*$/, '').trim() || '—';
     const parts = pairStr.split(/\s*\/\s*/);
     const baseSym = (parts[0] || '—').trim();
     const quoteSym = (parts[1] || '—').trim();
@@ -89,7 +60,6 @@ async function fetchGeckoTerminalPools(network, tokenAddress) {
       volume24h: parseFloat(vol.h24) || 0,
       buys24h: Number(tx24.buys) || 0,
       sells24h: Number(tx24.sells) || 0,
-      pair: pairStr,
       liquidityUsd: reserveUsd,
       baseSymbol: baseSym,
       quoteSymbol: quoteSym,
@@ -97,8 +67,7 @@ async function fetchGeckoTerminalPools(network, tokenAddress) {
       quoteAddress: quoteId ? normAddr(quoteId) : '',
       baseAmount: '—',
       quoteAmount: '—',
-      dex: dexId || '—',
-      url: `https://www.geckoterminal.com/${network}/pools/${att.address}`,
+      dex: rel.dex?.data?.id || '—',
       geckoUrl: `https://www.geckoterminal.com/${network}/pools/${att.address}`,
       source: 'geckoterminal',
       sources: ['geckoterminal'],
@@ -107,81 +76,23 @@ async function fetchGeckoTerminalPools(network, tokenAddress) {
 }
 
 // Token amounts of the given GeckoTerminal pools: Map of lowercase pool address -> { baseAmount, quoteAmount }.
-// Best effort, never throws. On a rate limit it stops at once: asking pool by pool would only be refused too.
+// Best effort, never throws.
 async function fetchGeckoTerminalComposition(network, poolAddresses) {
   const byAddress = new Map();
-  const addresses = (poolAddresses || []).filter(Boolean);
-  if (!network || !addresses.length) return byAddress;
-
-  function add(multiData) {
-    (multiData || []).forEach((pool) => {
-      const att = pool.attributes || {};
-      const addr = (att.address || '').toLowerCase();
-      if (!addr) return;
-      const baseBal = att.base_token_balance != null ? parseFloat(att.base_token_balance) : NaN;
-      const quoteBal = att.quote_token_balance != null ? parseFloat(att.quote_token_balance) : NaN;
-      byAddress.set(addr, {
-        baseAmount: Number.isNaN(baseBal) ? '—' : formatNumber(baseBal),
-        quoteAmount: Number.isNaN(quoteBal) ? '—' : formatNumber(quoteBal),
-      });
+  const url = `${GECKO_BASE}/networks/${network}/pools/multi/${poolAddresses.join(',')}?include_composition=true`;
+  const json = await fetchSourceJson(url, { headers: GECKO_HEADERS }).catch(function () { return null; });
+  ((json && json.data) || []).forEach((pool) => {
+    const att = pool.attributes || {};
+    byAddress.set((att.address || '').toLowerCase(), {
+      baseAmount: formatNumber(att.base_token_balance),
+      quoteAmount: formatNumber(att.quote_token_balance),
     });
-  }
-
-  const batchUrl = `${Gecko_BASE}/networks/${network}/pools/multi/${addresses.join(',')}?include_composition=true`;
-  try {
-    const batchRes = await extensionFetch(batchUrl, { headers: GECKO_HEADERS });
-    if (batchRes.ok) add(JSON.parse(batchRes.body).data);
-    else {
-      logError('GeckoTerminal', 'Batch multi failed', null, batchUrl, batchRes.status);
-      if (batchRes.status === 429) return byAddress;
-    }
-  } catch (e) {
-    logError('GeckoTerminal', 'Batch multi exception', e, batchUrl);
-    return byAddress;
-  }
-
-  // Pools the batch did not return: ask one by one.
-  const missing = addresses.filter((a) => !byAddress.has(a.toLowerCase()));
-  for (var i = 0; i < missing.length; i++) {
-    var oneUrl = `${Gecko_BASE}/networks/${network}/pools/multi/${encodeURIComponent(missing[i])}?include_composition=true`;
-    try {
-      var oneRes = await extensionFetch(oneUrl, { headers: GECKO_HEADERS });
-      if (oneRes.ok) add(JSON.parse(oneRes.body).data);
-      else {
-        logError('GeckoTerminal', 'Individual multi failed for pool ' + (i + 1), null, oneUrl, oneRes.status);
-        if (oneRes.status === 429) break;
-      }
-    } catch (e) {
-      logError('GeckoTerminal', 'Individual multi exception for pool ' + (i + 1), e, oneUrl);
-    }
-    if (i < missing.length - 1) await new Promise(function (r) { setTimeout(r, 100); });
-  }
+  });
   return byAddress;
 }
 
-// Throws poolSourceError when the pairs cannot be loaded.
 async function fetchDexscreenerPools(chainId, tokenAddress) {
-  if (!chainId) return [];
-  const url = `${DEXSCREENER_BASE}/token-pairs/v1/${chainId}/${tokenAddress}`;
-  var res;
-  try {
-    res = await extensionFetch(url, {});
-  } catch (e) {
-    logError('Dexscreener', 'Fetch failed', e, url);
-    throw poolSourceError('Dexscreener', 0);
-  }
-  if (!res.ok) {
-    // A 429 is retried by requestWithRetry, which logs it if the source stays limited.
-    if (res.status !== 429) logError('Dexscreener', 'Response not ok', null, url, res.status);
-    throw poolSourceError('Dexscreener', res.status);
-  }
-  var pairs;
-  try {
-    pairs = JSON.parse(res.body);
-  } catch (e) {
-    logError('Dexscreener', 'Response is not JSON', e, url);
-    throw poolSourceError('Dexscreener', res.status, 'Invalid response');
-  }
+  const pairs = await fetchSourceJson(`${DEXSCREENER_BASE}/token-pairs/v1/${chainId}/${tokenAddress}`);
   if (!Array.isArray(pairs)) return [];
 
   // All pairs, largest first (the API does not order them by liquidity). mergePools keeps the top
@@ -203,7 +114,6 @@ async function fetchDexscreenerPools(chainId, tokenAddress) {
         volume24h: typeof vol.h24 === 'number' ? vol.h24 : parseFloat(vol.h24) || 0,
         buys24h: Number(tx24.buys) || 0,
         sells24h: Number(tx24.sells) || 0,
-        pair: `${base} / ${quote}`,
         liquidityUsd: usd,
         baseSymbol: base,
         quoteSymbol: quote,
@@ -212,7 +122,6 @@ async function fetchDexscreenerPools(chainId, tokenAddress) {
         baseAmount,
         quoteAmount,
         dex: p.dexId || '—',
-        url: p.url || null,
         dexUrl: p.url || null,
         source: 'dexscreener',
         sources: ['dexscreener'],
@@ -243,17 +152,10 @@ function parseHoneypotResponse(json) {
 async function honeypotRequest(chainId, tokenAddress, pairAddress) {
   var url = `${HONEYPOT_BASE}/v2/IsHoneypot?address=${encodeURIComponent(tokenAddress)}&chainID=${encodeURIComponent(chainId)}`;
   if (pairAddress) url += '&pair=' + encodeURIComponent(pairAddress);
-  var res;
-  try {
-    res = await extensionFetch(url, { headers: { Accept: 'application/json' } });
-  } catch (e) {
-    logError('Honeypot', 'Fetch failed', e, url);
-    throw e;
-  }
+  const res = await extensionFetch(url, { headers: { Accept: 'application/json' } });
   var json = null;
   try { json = JSON.parse(res.body); } catch (_) { json = null; }
   if (!res.ok) {
-    logError('Honeypot', 'Response not ok', null, url, res.status);
     var msg = json && (json.message || json.error) ? String(json.message || json.error) : 'HTTP ' + res.status;
     throw new Error(msg);
   }
@@ -265,10 +167,7 @@ async function fetchHoneypotPairs(chainId, tokenAddress) {
   const url = `${HONEYPOT_BASE}/v1/GetPairs?address=${encodeURIComponent(tokenAddress)}&chainID=${encodeURIComponent(chainId)}`;
   try {
     const res = await extensionFetch(url, { headers: { Accept: 'application/json' } });
-    if (!res.ok) {
-      logError('Honeypot', 'GetPairs not ok', null, url, res.status);
-      return [];
-    }
+    if (!res.ok) return [];
     const list = JSON.parse(res.body);
     if (!Array.isArray(list)) return [];
     return list
@@ -279,7 +178,6 @@ async function fetchHoneypotPairs(chainId, tokenAddress) {
       .filter(function (p) { return p.address; })
       .sort(function (a, b) { return b.liquidity - a.liquidity; });
   } catch (e) {
-    logError('Honeypot', 'GetPairs failed', e, url);
     return [];
   }
 }
@@ -302,7 +200,7 @@ async function fetchHoneypot(chainId, tokenAddress) {
       }
       last = r;
     } catch (e) {
-      logError('Honeypot', 'Fallback pair ' + (i + 1) + ' failed', e, candidates[i].address);
+      // Try the next pool.
     }
   }
   last.triedPairs = 1 + candidates.length;
@@ -317,19 +215,10 @@ function goplusPct(v) {
 
 async function fetchGoPlus(chainId, tokenAddress) {
   const url = `${GOPLUS_BASE}/token_security/${encodeURIComponent(chainId)}?contract_addresses=${encodeURIComponent(tokenAddress)}`;
-  var res;
-  try {
-    res = await extensionFetch(url, { headers: { Accept: 'application/json' } });
-  } catch (e) {
-    logError('GoPlus', 'Fetch failed', e, url);
-    throw e;
-  }
+  const res = await extensionFetch(url, { headers: { Accept: 'application/json' } });
   var json = null;
   try { json = JSON.parse(res.body); } catch (_) { json = null; }
-  if (!res.ok) {
-    logError('GoPlus', 'Response not ok', null, url, res.status);
-    throw new Error(json && json.message ? String(json.message) : 'HTTP ' + res.status);
-  }
+  if (!res.ok) throw new Error(json && json.message ? String(json.message) : 'HTTP ' + res.status);
   if (!json || typeof json !== 'object') throw new Error('Invalid response');
   if (json.code !== 1 && json.code !== '1') throw new Error(json.message ? String(json.message) : 'GoPlus error');
   const result = json.result || {};
@@ -418,9 +307,6 @@ async function fetchHyperliquidSpotToken(evmAddress) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ type: 'spotMetaAndAssetCtxs' }),
   });
-  if (!res.ok) {
-    logError('Hyperliquid', 'Response not ok', null, HYPERLIQUID_INFO_URL, res.status);
-    throw new Error('HTTP ' + res.status);
-  }
+  if (!res.ok) throw new Error('HTTP ' + res.status);
   return findHyperliquidSpotToken(JSON.parse(res.body), evmAddress);
 }

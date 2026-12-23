@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "DT Helper",
-    "version": "1.7.0",
+    "version": "1.11.0",
     "description": "Liquidity pools, 24h volume/trades and token taxes (honeypot.is, GoPlus) on Etherscan-style explorers and Solscan token pages.",
     "homepage_url": "https://github.com/makelick/DTHelper",
     "icons": {
@@ -77,6 +77,7 @@
                 "js/api.js",
                 "js/pools.js",
                 "js/dom.js",
+                "js/chart.js",
                 "js/cex.js",
                 "js/main.js"
             ],

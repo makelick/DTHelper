@@ -1,3 +1,117 @@
+/* Colours are the explorers' own card colours, so the panels read as part of the page. */
+.dthelper-wrapper,
+.dthelper-tax-inline,
+.dthelper-search-at {
+  --dth-surface: #ffffff;
+  --dth-border: #e9ecef;
+  --dth-text: #212529;
+  --dth-muted: #6c757d;
+  --dth-hover: #f5f7f9;
+  --dth-accent: #0784c3;
+  --dth-chain: #0784c3;
+  --dth-on-chain: #ffffff;
+  --dth-good: #00805f;
+  --dth-warn: #a86200;
+  --dth-bad: #c62f3e;
+}
+
+/* Etherscan family: data-bs-theme on <html>, "dim" is dark blue and "dark" is black. */
+[data-bs-theme="dim"] :is(.dthelper-wrapper, .dthelper-tax-inline, .dthelper-search-at) {
+  --dth-surface: #111a2e;
+  --dth-border: #273343;
+  --dth-text: #e3e9f1;
+  --dth-muted: #93a3b8;
+  --dth-hover: #1a2540;
+}
+
+[data-bs-theme="dark"] :is(.dthelper-wrapper, .dthelper-tax-inline, .dthelper-search-at) {
+  --dth-surface: #111111;
+  --dth-border: #2b2b2b;
+  --dth-text: #f5f5f5;
+  --dth-muted: #a8a8a8;
+  --dth-hover: #1e1e1e;
+}
+
+/* Solscan: class on <html>. */
+html.dark :is(.dthelper-wrapper, .dthelper-tax-inline, .dthelper-search-at) {
+  --dth-surface: #282828;
+  --dth-border: #3d3d3d;
+  --dth-text: #ffffff;
+  --dth-muted: #b4b4b4;
+  --dth-hover: #333333;
+}
+
+:is([data-bs-theme="dim"], [data-bs-theme="dark"], html.dark) :is(.dthelper-wrapper, .dthelper-tax-inline, .dthelper-search-at) {
+  --dth-accent: #4aa8dd;
+  --dth-good: #2fbf92;
+  --dth-warn: #e0a13c;
+  --dth-bad: #f0717d;
+}
+
+/* The coloured row on top of both cards is in the chain's own colour. */
+.dthelper-wrapper[data-chain="ethereum"] {
+  --dth-chain: #4c5fd5;
+}
+
+.dthelper-wrapper[data-chain="solana"] {
+  --dth-chain: #7c3aed;
+}
+
+.dthelper-wrapper[data-chain="bsc"] {
+  --dth-chain: #f3ba2f;
+  --dth-on-chain: #1e2026;
+}
+
+.dthelper-wrapper[data-chain="polygon"] {
+  --dth-chain: #7a3fe0;
+}
+
+.dthelper-wrapper[data-chain="base"] {
+  --dth-chain: #0052ff;
+}
+
+.dthelper-wrapper[data-chain="arbitrum"] {
+  --dth-chain: #1268b3;
+}
+
+.dthelper-wrapper[data-chain="avalanche"] {
+  --dth-chain: #d42f30;
+}
+
+.dthelper-wrapper[data-chain="optimism"] {
+  --dth-chain: #e0031c;
+}
+
+.dthelper-wrapper[data-chain="gnosis"] {
+  --dth-chain: #04795b;
+}
+
+.dthelper-wrapper[data-chain="berachain"] {
+  --dth-chain: #f4c430;
+  --dth-on-chain: #33200a;
+}
+
+.dthelper-wrapper[data-chain="sonic"] {
+  --dth-chain: #5d6068;
+}
+
+.dthelper-wrapper[data-chain="hyperevm"] {
+  --dth-chain: #0f766e;
+}
+
+.dthelper-wrapper[data-chain="unichain"] {
+  --dth-chain: #d6006e;
+}
+
+.dthelper-wrapper[data-chain="robinhood"] {
+  --dth-chain: #00c805;
+  --dth-on-chain: #06210a;
+}
+
+.dthelper-wrapper[data-chain="arc"] {
+  --dth-chain: #2168b5;
+}
+
 .dthelper-wrapper {
   display: flex;
   flex-direction: column;
@@ -7,10 +121,18 @@
   max-width: 100%;
 }
 
-/* Pools panel, with the CEX box to its right when there is room (cex.js). */
+/* Solscan leaves no gap above its own cards. */
+.dthelper-wrapper:not(.dthelper-wrapper-evm) {
+  margin-bottom: 12px;
+}
+
+.dthelper-wrapper-evm {
+  padding: 20px;
+}
+
+/* Pools panel, with the CEX and chart card to its right when there is room (cex.js). */
 .dthelper-pools-row {
   display: flex;
-  flex-direction: row;
   align-items: flex-start;
   gap: 12px;
   max-width: 100%;
@@ -20,156 +142,310 @@
   flex-shrink: 0;
 }
 
-.dthelper-wrapper-evm {
-  padding: 20px;
-}
-
-.dthelper-wrapper-evm .dthelper-panel {
-  padding-inline-start: 16px;
-}
-
 .dthelper-panel {
-  display: inline-block;
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
-  font-size: 13px;
-  line-height: 1.35;
-  color: #1a1a1a;
-  border-radius: 8px;
-  border: 2px solid #1976d2;
-  background: linear-gradient(145deg, #f0f7ff 0%, #e8f0fe 100%);
-  box-shadow: 0 2px 12px rgba(25, 118, 210, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-  padding: 8px 10px;
   box-sizing: border-box;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--dth-border);
+  border-radius: 12px;
+  background: var(--dth-surface);
+  color: var(--dth-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
 }
 
-.dthelper-panel[data-chain="ethereum"] {
-  border-color: #627eea;
-  background: linear-gradient(145deg, #f0f2ff 0%, #e8ebfe 100%);
-  box-shadow: 0 2px 12px rgba(98, 126, 234, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="solana"] {
-  border-color: #9945ff;
-  background: linear-gradient(145deg, #faf5ff 0%, #f3e8fe 100%);
-  box-shadow: 0 2px 12px rgba(153, 69, 255, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="bsc"] {
-  border-color: #f3ba2f;
-  background: linear-gradient(145deg, #fffef5 0%, #fefbe8 100%);
-  box-shadow: 0 2px 12px rgba(243, 186, 47, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="polygon"] {
-  border-color: #8247e5;
-  background: linear-gradient(145deg, #f8f5ff 0%, #efe8fe 100%);
-  box-shadow: 0 2px 12px rgba(130, 71, 229, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="base"] {
-  border-color: #0052ff;
-  background: linear-gradient(145deg, #f0f6ff 0%, #e0edff 100%);
-  box-shadow: 0 2px 12px rgba(0, 82, 255, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="arbitrum"] {
-  border-color: #28a0f0;
-  background: linear-gradient(145deg, #f0f9ff 0%, #e0f2fe 100%);
-  box-shadow: 0 2px 12px rgba(40, 160, 240, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="avalanche"] {
-  border-color: #e84142;
-  background: linear-gradient(145deg, #fff5f5 0%, #ffe8e8 100%);
-  box-shadow: 0 2px 12px rgba(232, 65, 66, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="optimism"] {
-  border-color: #ff0420;
-  background: linear-gradient(145deg, #fff5f6 0%, #ffe8ea 100%);
-  box-shadow: 0 2px 12px rgba(255, 4, 32, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="gnosis"] {
-  border-color: #04795b;
-  background: linear-gradient(145deg, #f0faf7 0%, #e0f5ee 100%);
-  box-shadow: 0 2px 12px rgba(4, 121, 91, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="berachain"] {
-  border-color: #f4c430;
-  background: linear-gradient(145deg, #fffef8 0%, #fefce8 100%);
-  box-shadow: 0 2px 12px rgba(244, 196, 48, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="sonic"] {
-  border-color: #2a2b2b;
-  background: linear-gradient(145deg, #f8f8f8 0%, #e9e7e7 100%);
-  box-shadow: 0 2px 12px rgba(51, 46, 61, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="hyperevm"] {
-  border-color: #00d395;
-  background: linear-gradient(145deg, #f0fff9 0%, #e0fdf2 100%);
-  box-shadow: 0 2px 12px rgba(0, 211, 149, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="unichain"] {
-  border-color: #ff007a;
-  background: linear-gradient(145deg, #fff0f7 0%, #ffe0ee 100%);
-  box-shadow: 0 2px 12px rgba(255, 0, 122, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="robinhood"] {
-  border-color: #00c805;
-  background: linear-gradient(145deg, #f0fff1 0%, #e0fbe2 100%);
-  box-shadow: 0 2px 12px rgba(0, 200, 5, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
-}
-
-.dthelper-panel[data-chain="arc"] {
-  border-color: #2775ca;
-  background: linear-gradient(145deg, #f0f6fd 0%, #e2eefb 100%);
-  box-shadow: 0 2px 12px rgba(39, 117, 202, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+.dthelper-wrapper :is(a, button):focus-visible,
+.dthelper-search-at a:focus-visible {
+  outline: 2px solid var(--dth-accent);
+  outline-offset: 1px;
 }
 
 .dthelper-title-row {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
-}
-
-.dthelper-src-cell {
-  text-align: center;
+  height: 36px;
+  padding: 0 14px;
+  background: var(--dth-chain);
+  color: var(--dth-on-chain);
   white-space: nowrap;
-  vertical-align: middle;
 }
 
-.dthelper-src-wrap {
-  display: inline-flex;
+.dthelper-content {
+  padding: 2px 14px 4px;
+}
+
+.dthelper-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Total liquidity and token price */
+.dthelper-figure {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dthelper-total {
+  margin-left: auto;
+}
+
+.dthelper-total ~ .dthelper-collapse-btn {
+  margin-left: 0;
+}
+
+.dthelper-collapse-btn {
+  flex: none;
+  display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 2px;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dthelper-collapse-btn:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.dthelper-title-row :is(a, button):focus-visible {
+  outline-color: currentColor;
+}
+
+.dthelper-collapsed .dthelper-content {
+  display: none;
+}
+
+.dthelper-message {
+  padding: 6px 0;
+  color: var(--dth-muted);
+  font-size: 12px;
+}
+
+.dthelper-error {
+  color: var(--dth-bad);
+}
+
+.dthelper-muted {
+  color: var(--dth-muted);
+}
+
+.dthelper-buys {
+  color: var(--dth-good);
+}
+
+.dthelper-sells {
+  color: var(--dth-bad);
+}
+
+/* The CEX count in the pools title, when its card has no room. */
+.dthelper-badge {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* Hyperliquid in its own colours, the same on every page, to stand out among the exchanges. */
+a.dthelper-hl-tag,
+a.dthelper-hl-tag:visited {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 0 4px;
+  border: 1px solid #50d2c1;
+  border-radius: 6px;
+  background: #072723;
+  color: #97fce4;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+a.dthelper-hl-tag:hover {
+  border-color: #97fce4;
+  color: #ffffff;
+}
+
+.dthelper-hl-tag img {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.dthelper-cex-compact--empty {
+  opacity: 0.75;
+}
+
+.dthelper-cex-compact--retry {
+  cursor: pointer;
+}
+
+/* Pools table */
+.dthelper-table {
+  width: auto;
+  margin: 0 -8px;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dthelper-table :is(th, td) {
+  padding: 6px 8px;
+  border: 0;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.dthelper-table th {
+  color: var(--dth-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dthelper-table tbody tr + tr td {
+  border-top: 1px solid var(--dth-border);
+}
+
+.dthelper-table .dthelper-num {
+  text-align: right;
+}
+
+.dthelper-table .dthelper-num:not(:last-child) {
+  padding-right: 12px;
+}
+
+.dthelper-liquidity {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Liquidity next to the largest pool's */
+.dthelper-share-bar {
+  display: block;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: var(--dth-border);
+  overflow: hidden;
+}
+
+.dthelper-share-bar > span {
+  display: block;
+  min-width: 3px;
+  height: 100%;
+  background: var(--dth-chain);
+}
+
+.dthelper-strong {
+  font-weight: 600;
+}
+
+.dthelper-pool-line,
+.dthelper-trades-total {
+  display: block;
+}
+
+.dthelper-pool-line {
+  line-height: 20px;
+}
+
+.dthelper-table .dthelper-center {
+  text-align: center;
+}
+
+.dthelper-table .dthelper-amounts:not(:last-child) {
+  padding-right: 0;
+  font-weight: 700;
+}
+
+.dthelper-table .dthelper-tokens {
+  padding-left: 6px;
+}
+
+.dthelper-tokens .dthelper-pool-line {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dthelper-trades-total {
+  font-weight: 600;
+}
+
+.dthelper-trades-split {
+  /* Equal sides keep the bar in the middle, under the total. */
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.dthelper-trades-split .dthelper-buys {
+  text-align: right;
+}
+
+.dthelper-trades-split .dthelper-sells {
+  text-align: left;
+}
+
+.dthelper-split-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--dth-bad);
+  overflow: hidden;
+}
+
+.dthelper-split-bar > span {
+  display: block;
+  box-sizing: border-box;
+  height: 100%;
+  border-right: 2px solid var(--dth-surface);
+  background: var(--dth-good);
+}
+
+.dthelper-row-link {
+  cursor: pointer;
+}
+
+.dthelper-row-link:hover {
+  background: var(--dth-hover);
+}
+
+.dthelper-row-inactive td {
+  opacity: 0.55;
 }
 
 .dthelper-src {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   padding: 4px;
   border-radius: 4px;
-  margin: 0 2px;
-  text-decoration: none;
-  color: inherit;
-  background: rgba(0, 0, 0, 0.06);
+  vertical-align: middle;
 }
 
 .dthelper-src:hover {
-  filter: brightness(0.95);
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--dth-border);
 }
 
 .dthelper-src-img {
@@ -177,128 +453,50 @@
   width: 16px;
   height: 16px;
   object-fit: contain;
-  vertical-align: middle;
 }
 
-.dthelper-src-gt {
-  background: rgba(153, 69, 255, 0.12);
+/* The pool's page does not exist: greyed out and crossed. */
+.dthelper-src--missing .dthelper-src-img {
+  filter: grayscale(1);
+  opacity: 0.4;
 }
 
-.dthelper-src-dx {
-  background: rgba(0, 82, 255, 0.12);
+.dthelper-src--missing::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  background: var(--dth-bad);
+  transform: rotate(-45deg);
 }
 
-.dthelper-src-invalid {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 2px;
-  font-size: 12px;
-  line-height: 1;
-}
-
-.dthelper-title {
-  font-weight: 600;
-  font-size: 13px;
-  color: #0d47a1;
-  letter-spacing: 0.02em;
-}
-
-/* Hyperliquid spot badge, in Hyperliquid's own colours so it reads the same on light and dark pages. */
-.dthelper-hl-badge,
-.dthelper-hl-badge:visited {
-  margin-right: auto;
-  padding: 1px 7px;
-  border: 1px solid #50d2c1;
-  border-radius: 10px;
-  background: #072723;
-  color: #97fce4;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 16px;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.dthelper-hl-badge:hover {
-  color: #ffffff;
-  border-color: #97fce4;
-  text-decoration: none;
-}
-
-.dthelper-hl-badge--inactive {
-  opacity: 0.55;
-}
-
-.dthelper-collapse-btn {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.6);
-  color: inherit;
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.85;
-}
-
-.dthelper-collapse-btn:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.9);
-}
-
-.dthelper-panel.dthelper-collapsed .dthelper-content {
-  display: none;
-}
-
-.dthelper-content {
-  overflow: visible;
-}
-
-.dthelper-message {
-  padding: 6px 0;
-  color: #555;
-  font-size: 11px;
-}
-
-.dthelper-loading {
-  color: #666;
-}
-
-.dthelper-error {
-  color: #c62828;
-}
-
+/* Status lines of the sources */
 .dthelper-notices {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 4px 0 6px;
-  font-size: 11px;
+  padding: 4px 0;
+  font-size: 12px;
 }
 
 .dthelper-notice {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #555;
+  color: var(--dth-muted);
 }
 
 .dthelper-notice--failed {
-  color: #c62828;
+  color: var(--dth-bad);
 }
 
 .dthelper-spinner {
   flex: none;
-  width: 9px;
-  height: 9px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
@@ -318,114 +516,192 @@
 }
 
 .dthelper-retry-btn {
-  font: inherit;
-  font-weight: 600;
-  line-height: 1.4;
-  padding: 0 8px;
+  padding: 0 6px;
   border: 1px solid currentColor;
-  border-radius: 10px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
+  font: inherit;
+  line-height: 16px;
   cursor: pointer;
 }
 
 .dthelper-retry-btn:hover {
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--dth-hover);
 }
 
-/* CEX listings box: at most as tall as the pools panel, chips that do not fit become "+N". */
-.dthelper-panel.dthelper-cex {
+/* Side card: price chart and, under it, the CEX listings. cex.js sizes it from the pools panel. */
+.dthelper-cex {
   display: flex;
   flex-direction: column;
-  flex: none;
-  overflow: hidden;
+  container-type: inline-size;
 }
 
 .dthelper-cex-head {
   flex: none;
-  margin-bottom: 6px;
-  line-height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 0;
+  white-space: nowrap;
 }
 
 .dthelper-cex-chips {
   position: relative;
   flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  align-content: start;
+  gap: 0 4px;
   min-height: 0;
+  margin: 2px 8px 6px;
   overflow: hidden;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 4px;
+}
+
+/* Opened with "+N more" */
+.dthelper-cex--all .dthelper-cex-chips {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dthelper-cex-toggle {
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dth-accent);
+  font: inherit;
+  font-weight: 600;
+  line-height: 26px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dthelper-cex-toggle:hover {
+  background: var(--dth-hover);
+}
+
+.dthelper-title-row .dthelper-cex-toggle {
+  color: inherit;
+}
+
+.dthelper-title-row .dthelper-cex-toggle:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .dthelper-cex-chips .dthelper-message {
-  padding: 2px 0;
+  grid-column: 1 / -1;
+  padding: 2px 6px;
 }
 
 .dthelper-cex-chip,
 a.dthelper-cex-chip,
 a.dthelper-cex-chip:visited {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 7px;
-  border: 1px solid rgba(25, 118, 210, 0.28);
-  border-radius: 10px;
-  background: rgba(25, 118, 210, 0.08);
-  color: #1a1a1a;
-  font-size: 11.5px;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--dth-text);
+  font-size: 13px;
   font-weight: 500;
-  line-height: 17px;
+  line-height: 20px;
   white-space: nowrap;
   text-decoration: none;
 }
 
 a.dthelper-cex-chip:hover {
-  background: rgba(25, 118, 210, 0.16);
-  color: #1a1a1a;
-  text-decoration: none;
+  background: var(--dth-hover);
+}
+
+.dthelper-cex-logo {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.dthelper-cex-logo--letter {
+  background: var(--dth-border);
+  color: var(--dth-muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.dthelper-cex-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dthelper-cex-chip--stale {
   opacity: 0.55;
 }
 
-.dthelper-cex-more {
-  font-weight: 600;
-  cursor: default;
-}
-
-/* Deposit arrow green, withdrawal arrow red; grey and struck through when suspended. */
+/* Deposits (down) and withdrawals (up): green when open, red and crossed out when suspended. */
 .dthelper-cex-arrow {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dth-good) 16%, var(--dth-surface));
+  color: var(--dth-good);
   font-size: 12px;
   font-weight: 700;
-  line-height: 1;
+  line-height: 16px;
+  text-align: center;
 }
 
-.dthelper-cex-dep {
-  color: #2e7d32;
-}
-
-.dthelper-cex-wd {
-  color: #c62828;
+.dthelper-cex-chip .dthelper-cex-arrow + .dthelper-cex-arrow {
+  margin-left: -4px;
 }
 
 .dthelper-cex-arrow--off {
-  color: #9e9e9e;
-  text-decoration: line-through;
+  background: color-mix(in srgb, var(--dth-bad) 16%, var(--dth-surface));
+  color: var(--dth-bad);
+}
+
+.dthelper-cex-arrow--off::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 1px;
+  right: 1px;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+.dthelper-cex-legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dth-muted);
+  font-size: 11px;
+}
+
+.dthelper-cex-legend .dthelper-cex-arrow + .dthelper-cex-arrow {
+  margin-left: 6px;
 }
 
 .dthelper-cex-sources {
-  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 10px;
-  margin-top: 6px;
-  color: #607d8b;
-  font-size: 10.5px;
-  line-height: 16px;
-  white-space: nowrap;
+  gap: 12px;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--dth-muted);
+  font-size: 11px;
+}
+
+/* On the coloured row the marks alone tell the state. */
+.dthelper-cex .dthelper-title-row :is(.dthelper-cex-legend, .dthelper-cex-sources, .dthelper-cex-src, .dthelper-cex-src-icon) {
+  color: inherit;
 }
 
 .dthelper-cex-src {
@@ -434,542 +710,227 @@ a.dthelper-cex-chip:hover {
   gap: 4px;
 }
 
-.dthelper-cex-src--ok .dthelper-cex-src-icon {
-  color: #2e7d32;
-}
-
 .dthelper-cex-src--partial .dthelper-cex-src-icon {
-  color: #ef6c00;
+  color: var(--dth-warn);
 }
 
 .dthelper-cex-src--fail {
-  color: #c62828;
+  color: var(--dth-bad);
 }
 
-.dthelper-cex-sources .dthelper-retry-btn {
+/* Price chart: the colour is the week's direction. */
+.dthelper-chart--up {
+  --dth-line: var(--dth-good);
+}
+
+.dthelper-chart--down {
+  --dth-line: var(--dth-bad);
+}
+
+.dthelper-chart-change {
   padding: 0 6px;
-  font-size: 10.5px;
-  line-height: 14px;
-}
-
-/* Compact form in the pools panel title, when there is no room for the box. */
-.dthelper-hl-badge:has(~ .dthelper-cex-compact) {
-  margin-right: 0;
-}
-
-.dthelper-cex-compact {
-  margin-right: auto;
-  padding: 1px 7px;
-  border: 1px solid rgba(25, 118, 210, 0.35);
-  border-radius: 10px;
-  background: rgba(25, 118, 210, 0.08);
-  color: #0d47a1;
-  font-size: 10.5px;
+  border-radius: 4px;
+  background: var(--dth-surface);
+  font-size: 12px;
   font-weight: 700;
-  line-height: 16px;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  cursor: default;
+  line-height: 20px;
 }
 
-.dthelper-cex-compact--empty {
-  opacity: 0.6;
-}
-
-.dthelper-cex-compact--retry {
-  cursor: pointer;
-}
-
-.dthelper-table {
-  width: auto;
-  border-collapse: collapse;
+.dthelper-chart-note,
+.dthelper-chart-range {
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-.dthelper-table th,
-.dthelper-table td {
-  padding: 6px 8px;
-  text-align: center;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  vertical-align: middle;
+.dthelper-chart-range {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.dthelper-table th {
-  font-weight: 600;
-  color: #1565c0;
-  background: rgba(0, 0, 0, 0.04);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  text-align: center;
+.dthelper-chart-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.dthelper-table tbody tr.dthelper-row-link {
-  cursor: pointer;
-}
-
-.dthelper-table tbody tr.dthelper-row-link:hover {
-  background: rgba(0, 0, 0, 0.05);
-}
-
-.dthelper-table td {
-  white-space: nowrap;
-}
-
-.dthelper-pair-cell {
-  white-space: nowrap;
-}
-
-.dthelper-pool-cell {
-  white-space: normal;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.dthelper-pool-cell .dthelper-pool-line {
-  display: block;
-  white-space: nowrap;
-}
-
-.dthelper-pool-cell .dthelper-pool-line:first-child {
-  margin-bottom: 2px;
-}
-
-.dthelper-liquidity-cell {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.dthelper-dex-cell {
-  font-size: 12px;
-}
-
-.dthelper-vol-cell {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.dthelper-trades-cell {
-  white-space: normal;
-}
-
-.dthelper-trades-total {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.dthelper-trades-split {
-  font-size: 10px;
-  color: #666;
-  white-space: nowrap;
-}
-
-.dthelper-buys {
-  color: #1b8a3a;
-}
-
-.dthelper-sells {
-  color: #c62828;
-}
-
-.dthelper-muted {
-  color: #999;
-}
-
-.dthelper-table tbody tr.dthelper-row-inactive td {
-  opacity: 0.55;
-}
-
-.dthelper-tax-inline {
+/* The token's CoinGecko page: where the price, the chart and most listings come from. */
+a.dthelper-cg-link,
+a.dthelper-cg-link:visited {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+  gap: 5px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--dth-surface);
+  color: var(--dth-text);
   font-size: 12px;
-  line-height: 1.2;
+  font-weight: 600;
+  line-height: 24px;
+  text-decoration: none;
 }
 
-.dthelper-tax-inline--contract {
-  margin-top: 8px;
+a.dthelper-cg-link:hover {
+  background: var(--dth-hover);
+  color: var(--dth-text);
+}
+
+.dthelper-cg-link img {
+  width: 16px;
+  height: 16px;
+}
+
+.dthelper-cg-text {
+  padding-right: 4px;
+}
+
+@container (max-width: 560px) {
+  .dthelper-cg-text {
+    display: none;
+  }
+}
+
+@container (max-width: 420px) {
+  .dthelper-chart-range {
+    display: none;
+  }
+
+  .dthelper-cg-link {
+    margin-left: auto;
+  }
+}
+
+@container (max-width: 360px) {
+  .dthelper-cex-legend {
+    display: none;
+  }
+}
+
+.dthelper-chart-plot {
+  flex: none;
+  overflow: hidden;
+}
+
+.dthelper-chart-plot svg {
+  display: block;
+  touch-action: pan-y;
+}
+
+.dthelper-chart-area {
+  fill: var(--dth-line);
+  opacity: 0.12;
+}
+
+.dthelper-chart-line {
+  fill: none;
+  stroke: var(--dth-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.dthelper-chart-base,
+.dthelper-chart-cursor {
+  stroke: var(--dth-muted);
+  stroke-width: 1;
+}
+
+.dthelper-chart-base {
+  opacity: 0.35;
+}
+
+.dthelper-chart-dot {
+  fill: var(--dth-line);
+  stroke: var(--dth-surface);
+  stroke-width: 2;
+}
+
+/* Tax row under the token contract */
+.dthelper-tax-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+  color: var(--dth-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .dthelper-tax-link {
   display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  border-radius: 4px;
-  background: rgba(255, 152, 0, 0.15);
-}
-
-.dthelper-tax-link:hover {
-  background: rgba(255, 152, 0, 0.3);
 }
 
 .dthelper-tax-item {
   display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.05);
+  gap: 4px;
   white-space: nowrap;
 }
 
 .dthelper-tax-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #6c757d;
+  color: var(--dth-muted);
 }
 
 .dthelper-tax-value {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.dthelper-tax-msg {
-  font-size: 11px;
-}
-
-.dthelper-tax-badge {
-  padding: 2px 6px;
+  padding: 0 5px;
   border-radius: 4px;
-  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.03em;
-  color: #fff;
-}
-
-.dthelper-tax-badge-bad {
-  background: #c62828;
-}
-
-.dthelper-tax-badge-warn {
-  background: #e69500;
 }
 
 .dthelper-tax-ok {
-  color: #1b8a3a;
+  background: color-mix(in srgb, var(--dth-good) 12%, transparent);
+  color: var(--dth-good);
 }
 
 .dthelper-tax-warn {
-  color: #e69500;
+  background: #ffd33d;
+  color: #3b2f00;
 }
 
 .dthelper-tax-bad {
-  color: #c62828;
+  background: #c62f3e;
+  color: #ffffff;
 }
 
-.dthelper-panel[data-chain="ethereum"] .dthelper-table th {
-  color: #4c5fd5;
+.dthelper-tax-badge {
+  padding: 0 6px;
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.dthelper-panel[data-chain="solana"] .dthelper-table th {
-  color: #7c3aed;
+.dthelper-tax-badge-bad {
+  background: #c62f3e;
 }
 
-.dthelper-panel[data-chain="bsc"] .dthelper-table th {
-  color: #c9a227;
+.dthelper-tax-badge-warn {
+  background: #a86200;
 }
 
-.dthelper-panel[data-chain="polygon"] .dthelper-table th {
-  color: #6b21a8;
-}
-
-.dthelper-panel[data-chain="base"] .dthelper-table th {
-  color: #0052ff;
-}
-
-.dthelper-panel[data-chain="arbitrum"] .dthelper-table th {
-  color: #1e88e5;
-}
-
-.dthelper-panel[data-chain="avalanche"] .dthelper-table th {
-  color: #c62828;
-}
-
-.dthelper-panel[data-chain="optimism"] .dthelper-table th {
-  color: #d32f2f;
-}
-
-.dthelper-panel[data-chain="gnosis"] .dthelper-table th {
-  color: #04795b;
-}
-
-.dthelper-panel[data-chain="berachain"] .dthelper-table th {
-  color: #e6a800;
-}
-
-.dthelper-panel[data-chain="sonic"] .dthelper-table th {
-  color: #696969;
-}
-
-.dthelper-panel[data-chain="hyperevm"] .dthelper-table th {
-  color: #00a878;
-}
-
-.dthelper-panel[data-chain="unichain"] .dthelper-table th {
-  color: #d6006e;
-}
-
-.dthelper-panel[data-chain="robinhood"] .dthelper-table th {
-  color: #009a04;
-}
-
-.dthelper-panel[data-chain="arc"] .dthelper-table th {
-  color: #2775ca;
-}
-
-.dthelper-panel[data-chain="ethereum"] .dthelper-title {
-  color: #4c5fd5;
-}
-
-.dthelper-panel[data-chain="solana"] .dthelper-title {
-  color: #7c3aed;
-}
-
-.dthelper-panel[data-chain="bsc"] .dthelper-title {
-  color: #c9a227;
-}
-
-.dthelper-panel[data-chain="polygon"] .dthelper-title {
-  color: #6b21a8;
-}
-
-.dthelper-panel[data-chain="base"] .dthelper-title {
-  color: #0052ff;
-}
-
-.dthelper-panel[data-chain="arbitrum"] .dthelper-title {
-  color: #1e88e5;
-}
-
-.dthelper-panel[data-chain="avalanche"] .dthelper-title {
-  color: #c62828;
-}
-
-.dthelper-panel[data-chain="optimism"] .dthelper-title {
-  color: #d32f2f;
-}
-
-.dthelper-panel[data-chain="gnosis"] .dthelper-title {
-  color: #04795b;
-}
-
-.dthelper-panel[data-chain="berachain"] .dthelper-title {
-  color: #e6a800;
-}
-
-.dthelper-panel[data-chain="sonic"] .dthelper-title {
-  color: #696969;
-}
-
-.dthelper-panel[data-chain="hyperevm"] .dthelper-title {
-  color: #00a878;
-}
-
-.dthelper-panel[data-chain="unichain"] .dthelper-title {
-  color: #d6006e;
-}
-
-.dthelper-panel[data-chain="robinhood"] .dthelper-title {
-  color: #009a04;
-}
-
-.dthelper-panel[data-chain="arc"] .dthelper-title {
-  color: #2775ca;
-}
-
-body.dark .dthelper-panel,
-[data-theme="dark"] .dthelper-panel {
-  color: #e3f2fd;
-  border-color: #42a5f5;
-  background: linear-gradient(145deg, #1a2332 0%, #151c28 100%);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(66, 165, 245, 0.15);
-}
-
-body.dark .dthelper-title,
-[data-theme="dark"] .dthelper-title {
-  color: #90caf9;
-}
-
-body.dark .dthelper-collapse-btn,
-[data-theme="dark"] .dthelper-collapse-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.3);
-}
-
-body.dark .dthelper-table th,
-[data-theme="dark"] .dthelper-table th {
-  background: rgba(66, 165, 245, 0.12);
-  color: #90caf9;
-}
-
-body.dark .dthelper-table td,
-body.dark .dthelper-table th,
-[data-theme="dark"] .dthelper-table td,
-[data-theme="dark"] .dthelper-table th {
-  border-color: rgba(66, 165, 245, 0.2);
-}
-
-body.dark .dthelper-table tbody tr.dthelper-row-link:hover,
-[data-theme="dark"] .dthelper-table tbody tr.dthelper-row-link:hover {
-  background: rgba(66, 165, 245, 0.1);
-}
-
-body.dark .dthelper-src-gt,
-[data-theme="dark"] .dthelper-src-gt {
-  background: rgba(167, 139, 250, 0.3);
-  color: #c4b5fd;
-}
-
-body.dark .dthelper-src-dx,
-[data-theme="dark"] .dthelper-src-dx {
-  background: rgba(96, 165, 250, 0.3);
-  color: #93c5fd;
-}
-
-body.dark .dthelper-message,
-[data-theme="dark"] .dthelper-message {
-  color: #b0bec5;
-}
-
-body.dark .dthelper-trades-split,
-body.dark .dthelper-tax-label,
-[data-theme="dark"] .dthelper-trades-split,
-[data-theme="dark"] .dthelper-tax-label {
-  color: #b0bec5;
-}
-
-body.dark .dthelper-tax-item,
-[data-theme="dark"] .dthelper-tax-item {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-body.dark .dthelper-buys,
-body.dark .dthelper-tax-ok,
-[data-theme="dark"] .dthelper-buys,
-[data-theme="dark"] .dthelper-tax-ok {
-  color: #66bb6a;
-}
-
-body.dark .dthelper-sells,
-body.dark .dthelper-tax-bad,
-[data-theme="dark"] .dthelper-sells,
-[data-theme="dark"] .dthelper-tax-bad {
-  color: #ef5350;
-}
-
-body.dark .dthelper-tax-warn,
-[data-theme="dark"] .dthelper-tax-warn {
-  color: #ffb74d;
-}
-
-body.dark .dthelper-notice,
-[data-theme="dark"] .dthelper-notice {
-  color: #b0bec5;
-}
-
-body.dark .dthelper-error,
-body.dark .dthelper-notice--failed,
-[data-theme="dark"] .dthelper-error,
-[data-theme="dark"] .dthelper-notice--failed {
-  color: #ef5350;
-}
-
-body.dark .dthelper-retry-btn:hover,
-[data-theme="dark"] .dthelper-retry-btn:hover {
-  background: rgba(239, 83, 80, 0.15);
-}
-
-body.dark .dthelper-cex-chip,
-body.dark a.dthelper-cex-chip,
-body.dark a.dthelper-cex-chip:visited,
-body.dark a.dthelper-cex-chip:hover,
-[data-theme="dark"] .dthelper-cex-chip,
-[data-theme="dark"] a.dthelper-cex-chip,
-[data-theme="dark"] a.dthelper-cex-chip:visited,
-[data-theme="dark"] a.dthelper-cex-chip:hover {
-  border-color: rgba(66, 165, 245, 0.35);
-  background: rgba(66, 165, 245, 0.12);
-  color: #e3f2fd;
-}
-
-body.dark a.dthelper-cex-chip:hover,
-[data-theme="dark"] a.dthelper-cex-chip:hover {
-  background: rgba(66, 165, 245, 0.22);
-}
-
-body.dark .dthelper-cex-dep,
-[data-theme="dark"] .dthelper-cex-dep {
-  color: #66bb6a;
-}
-
-body.dark .dthelper-cex-wd,
-[data-theme="dark"] .dthelper-cex-wd {
-  color: #ef5350;
-}
-
-body.dark .dthelper-cex-arrow--off,
-[data-theme="dark"] .dthelper-cex-arrow--off {
-  color: #78909c;
-}
-
-body.dark .dthelper-cex-sources,
-[data-theme="dark"] .dthelper-cex-sources {
-  color: #90a4ae;
-}
-
-body.dark .dthelper-cex-src--fail,
-[data-theme="dark"] .dthelper-cex-src--fail {
-  color: #ef5350;
-}
-
-body.dark .dthelper-cex-compact,
-[data-theme="dark"] .dthelper-cex-compact {
-  border-color: rgba(66, 165, 245, 0.45);
-  background: rgba(66, 165, 245, 0.12);
-  color: #90caf9;
-}
-
+/* "Search at" bridge explorers on transaction pages */
 .dthelper-search-at {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 16px;
-  padding-inline-start: 20px;
   margin-bottom: 16px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+  padding-inline-start: 20px;
+  color: var(--dth-muted);
+  font-family: inherit;
   font-size: 14.5px;
-  font-weight: 400;
   line-height: 14.5px;
-  color: rgb(108, 117, 125);
 }
 
-.dthelper-search-at-label {
-  font-weight: 400;
-  color: inherit;
-  margin-right: 4px;
-}
-
-.dthelper-search-at.dthelper-search-at--solscan {
-  font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+.dthelper-search-at--solscan {
   font-size: 14px;
-  font-weight: 400;
   line-height: 24px;
-  color: rgb(96, 96, 96);
-}
-
-.dthelper-search-at.dthelper-search-at--solscan .dthelper-search-at-label {
-  color: inherit;
 }
 
 .dthelper-search-at-buttons {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 6px;
 }
 
@@ -979,19 +940,13 @@ body.dark .dthelper-cex-compact,
   justify-content: center;
   width: 28px;
   height: 28px;
-  padding: 0;
+  border: 1px solid var(--dth-border);
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.06);
-  transition: background 0.15s, transform 0.1s;
+  box-sizing: border-box;
 }
 
 .dthelper-bridge-btn:hover {
-  background: rgba(0, 0, 0, 0.1);
-}
-
-.dthelper-bridge-btn:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.4);
+  background: var(--dth-hover);
 }
 
 .dthelper-bridge-btn-img {
@@ -1001,8 +956,8 @@ body.dark .dthelper-cex-compact,
 }
 
 .dthelper-bridge-btn-fallback {
+  color: var(--dth-text);
   font-size: 12px;
   font-weight: 600;
-  color: #495057;
   line-height: 1;
 }

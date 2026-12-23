@@ -41,28 +41,3 @@ input[type="checkbox"] {
 .sub-option.disabled input {
   cursor: not-allowed;
 }
-
-code {
-  font-size: 11px;
-  background: #eee;
-  padding: 1px 4px;
-  border-radius: 3px;
-}
-
-.debug-option {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #eee;
-}
-
-.debug-option label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.debug-hint {
-  margin: 6px 0 0 26px;
-  font-size: 11px;
-  color: #666;
-}
