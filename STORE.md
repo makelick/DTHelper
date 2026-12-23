@@ -5,31 +5,27 @@ Category: Developer Tools
 Language: English
 
 ## Summary (max 132 chars)
-Liquidity pools, 24h volume/trades and token taxes (honeypot.is, GoPlus) on Etherscan-style explorers and Solscan token pages.
+Liquidity pools, exchange listings, a price chart and token taxes right on Etherscan-style explorers and Solscan token pages.
 
 ## Description
 
-DT Helper adds the on-chain context you usually open three other tabs for, right on the block explorer token page.
+DT Helper shows what you usually open three other tabs for, right on the token page of the block explorer:
 
-On every token page it shows the largest pools for that token, merged from GeckoTerminal and Dexscreener by pool address.
+- Largest liquidity pools with 24h volume and trades
+- Exchanges that list the token, with deposit and withdrawal status where they publish it
+- 7-day price chart
+- Buy, sell and transfer tax, with a honeypot warning
 
-A highlighted Hyperliquid tag shows when the token trades on Hyperliquid spot; on HyperEVM token pages, when the token can be moved to HyperCore and traded on Hyperliquid spot, even if it has little DEX liquidity.
+On transaction pages it adds buttons that open the same hash in bridge explorers.
 
-Next to the pools table it lists the centralized exchanges that trade the token, with deposit and withdrawal status where the exchange publishes it, and a small 7-day price chart.
-
-Under the token contract address it adds a compact row with buy / sell / transfer tax and a honeypot warning.
-
-On transaction pages it adds "Search at" buttons that open the same hash in popular bridge explorers.
-
-Privacy
-No accounts, no tracking. The extension only sends the token address from the page URL to public APIs.
+No accounts, no tracking. Only the token address from the page is sent to public APIs.
 
 ## Single purpose
 Show liquidity pools, exchange listings, price and token taxes for the token open on a block explorer page.
 
 ## Permission justifications
 
-storage: saves the two settings from the popup.
+storage: saves the two settings from the popup and caches exchange lists and prices.
 
 Host permissions: the explorer sites run the content script that adds the pools card and tax row to token pages and the bridge buttons to transaction pages. The API hosts (GeckoTerminal, Dexscreener, honeypot.is, GoPlus, Hyperliquid, KuCoin, MEXC) return pool, tax, spot token and exchange listing data. Requests go from the service worker without cookies.
 
