@@ -76,7 +76,7 @@ const geckoPageStatus = new Map();
 
 // Marks the panel's GeckoTerminal links whose page does not exist, checking each page once.
 function checkGeckoPoolPages() {
-  const panel = document.getElementById(POOL_ID);
+  const panel = panelWrapper && panelWrapper.querySelector('#' + POOL_ID);
   if (!panel) return;
   panel.querySelectorAll('a.dthelper-src-gt').forEach(function (link) {
     const url = link.href;

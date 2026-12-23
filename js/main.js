@@ -68,7 +68,7 @@ async function loadAndShowPools(ctx) {
       poolSourceNotice(dex, function () { retrySource(dex, loadDex); }),
     ].filter(Boolean);
     // Redrawn, the panel stays collapsed or expanded as the user left it.
-    const existing = document.getElementById(POOL_ID);
+    const existing = panelWrapper && panelWrapper.querySelector('#' + POOL_ID);
     const collapsed = existing ? existing.classList.contains('dthelper-collapsed') : collapsedByDefault;
     const panel = createPanelElement(merged, false, address, collapsed, notices);
     if (collapsed && existing) panel.style.width = existing.style.width;
@@ -172,15 +172,16 @@ async function loadAndShowHoneypot(ctx) {
 function removeInjected() {
   poolLoadSeq++;
   resetCex();
-  [WRAPPER_ID, SEARCH_AT_ID].forEach(function (id) {
-    const el = document.getElementById(id);
-    if (el) el.remove();
-  });
+  removePanels();
+  const searchAt = document.getElementById(SEARCH_AT_ID);
+  if (searchAt) searchAt.remove();
 }
 
-// Calls find() until it returns something, for up to 5 s while the page is still rendering.
+// Calls find() until it returns something while the page is still rendering: for up to 5 s, or 30 s on
+// Solscan, which draws its pages in the browser and can be slow.
 async function waitForElement(find, isCurrent) {
-  for (let attempt = 0; attempt < 20 && isCurrent(); attempt++) {
+  const attempts = getSiteFamily() === 'solscan' ? 120 : 20;
+  for (let attempt = 0; attempt < attempts && isCurrent(); attempt++) {
     const found = find();
     if (found) return found;
     await sleep(250);
@@ -203,9 +204,10 @@ async function run() {
     return;
   }
   if (!token || (await storageGet(STORAGE_SHOW_CARD)) === false) return;
-  // Without its usual place on the page the panel goes to the top (injectPanel).
+  // Without its usual place the panel goes to the top of <main>, and is not shown without one (placeWrapper).
   const point = await waitForElement(findInsertionPoint, isCurrent);
   if (!isCurrent()) return;
+  if (!point && !document.querySelector('main')) return;
   // Cloudflare's "verifying you are human" page has the same address and reloads once it is done.
   if (!point && document.querySelector('script[src*="/cdn-cgi/challenge-platform/"]')) return;
   loadAndShowPools(token);
@@ -214,13 +216,17 @@ async function run() {
 }
 
 // Solscan navigates without reloading. Its history calls happen in the page's own JavaScript world,
-// out of a content script's reach, so the path is polled.
+// out of a content script's reach, so the path is polled. It also redraws a page after we filled it,
+// so the panels are put back when they went missing.
 function watchNavigation() {
   if (getSiteFamily() !== 'solscan') return;
   var lastPath = getNormalizedPathname();
   setInterval(function () {
     const path = getNormalizedPathname();
-    if (path === lastPath) return;
+    if (path === lastPath) {
+      placeWrapper();
+      return;
+    }
     lastPath = path;
     run();
   }, 800);

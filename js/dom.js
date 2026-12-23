@@ -183,14 +183,15 @@ function createPanelElement(pools, loading, tokenAddress, startCollapsed, notice
 }
 
 function findSolscanTitleBlock() {
-  // Page container: <div class="my-0 mx-auto max-w-full ..."> whose first child is the "Token <name>" title row.
+  // Page container: <div class="my-0 mx-auto max-w-full ..."> whose first child is the title row. Only
+  // its heading ("Token <name>") is checked: Solscan loads ads, with their scripts, into the same row.
   const containers = document.querySelectorAll('#__next div.mx-auto.max-w-full');
   for (let i = 0; i < containers.length; i++) {
     const first = containers[i].firstElementChild;
     if (!first || first.id === WRAPPER_ID) continue;
     if (first.closest('footer')) continue;
-    const text = (first.textContent || '').trim();
-    if (/^Token\b/.test(text) && text.length < 200) return first;
+    const heading = first.querySelector('h1, h2, h3, h4');
+    if (heading && /^\s*Token\b/.test(heading.textContent)) return first;
   }
   return null;
 }
@@ -233,22 +234,37 @@ function applyEvmWrapperMargin(wrapper) {
   wrapper.style.marginLeft = ml;
 }
 
+// The element with all panels of this page. Solscan redraws parts of the page and drops it with them,
+// so it is kept here, filled even while it is off the page, and put back by placeWrapper().
+var panelWrapper = null;
+
+function removePanels() {
+  if (panelWrapper) panelWrapper.remove();
+  panelWrapper = null;
+}
+
+// Puts the panels in their place unless they are there already. Without a place yet they wait: never
+// straight into <body>, where they would cover the corner of the page.
+function placeWrapper() {
+  if (!panelWrapper || panelWrapper.isConnected) return;
+  const point = findInsertionPoint();
+  const main = document.querySelector('main');
+  if (point) point.refEl.insertAdjacentElement(point.position, panelWrapper);
+  else if (main) main.insertBefore(panelWrapper, main.firstChild);
+  else return;
+  layoutCex();
+}
+
 function injectPanel(panelEl) {
-  var wrapper = document.getElementById(WRAPPER_ID);
-  if (!wrapper) {
-    wrapper = document.createElement('div');
-    wrapper.id = WRAPPER_ID;
+  if (!panelWrapper) {
+    panelWrapper = document.createElement('div');
+    panelWrapper.id = WRAPPER_ID;
     // Picks the chain's colour (content.css).
-    wrapper.dataset.chain = getScannerConfig().cexChain;
-    wrapper.className = 'dthelper-wrapper' + (getSiteFamily() === 'etherscan' ? ' dthelper-wrapper-evm' : '');
-    var point = findInsertionPoint();
-    if (point) {
-      point.refEl.insertAdjacentElement(point.position, wrapper);
-    } else {
-      var fallback = document.querySelector('main') || document.body;
-      fallback.insertBefore(wrapper, fallback.firstChild);
-    }
+    panelWrapper.dataset.chain = getScannerConfig().cexChain;
+    panelWrapper.className = 'dthelper-wrapper' + (getSiteFamily() === 'etherscan' ? ' dthelper-wrapper-evm' : '');
   }
+  placeWrapper();
+  const wrapper = panelWrapper;
   var existing = panelEl.id ? wrapper.querySelector('#' + panelEl.id) : null;
   if (existing) {
     existing.replaceWith(panelEl);
