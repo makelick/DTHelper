@@ -50,44 +50,44 @@ html.dark :is(.dthelper-wrapper, .dthelper-tax-inline, .dthelper-search-at) {
 
 /* The coloured row on top of both cards is in the chain's own colour. */
 .dthelper-wrapper[data-chain="ethereum"] {
-  --dth-chain: #4c5fd5;
+  --dth-chain: #495bb1;
 }
 
 .dthelper-wrapper[data-chain="solana"] {
-  --dth-chain: #7c3aed;
+  --dth-chain: #6d45c4;
 }
 
 .dthelper-wrapper[data-chain="bsc"] {
-  --dth-chain: #f3ba2f;
+  --dth-chain: #e2b141;
   --dth-on-chain: #1e2026;
 }
 
 .dthelper-wrapper[data-chain="polygon"] {
-  --dth-chain: #7a3fe0;
+  --dth-chain: #6b46ba;
 }
 
 .dthelper-wrapper[data-chain="base"] {
-  --dth-chain: #0052ff;
+  --dth-chain: #1c55d0;
 }
 
 .dthelper-wrapper[data-chain="arbitrum"] {
-  --dth-chain: #1268b3;
+  --dth-chain: #285f96;
 }
 
 .dthelper-wrapper[data-chain="avalanche"] {
-  --dth-chain: #d42f30;
+  --dth-chain: #b5403b;
 }
 
 .dthelper-wrapper[data-chain="optimism"] {
-  --dth-chain: #e0031c;
+  --dth-chain: #be3430;
 }
 
 .dthelper-wrapper[data-chain="gnosis"] {
-  --dth-chain: #04795b;
+  --dth-chain: #276b54;
 }
 
 .dthelper-wrapper[data-chain="berachain"] {
-  --dth-chain: #f4c430;
+  --dth-chain: #e3ba43;
   --dth-on-chain: #33200a;
 }
 
@@ -96,20 +96,20 @@ html.dark :is(.dthelper-wrapper, .dthelper-tax-inline, .dthelper-search-at) {
 }
 
 .dthelper-wrapper[data-chain="hyperevm"] {
-  --dth-chain: #0f766e;
+  --dth-chain: #296862;
 }
 
 .dthelper-wrapper[data-chain="unichain"] {
-  --dth-chain: #d6006e;
+  --dth-chain: #b63166;
 }
 
 .dthelper-wrapper[data-chain="robinhood"] {
-  --dth-chain: #00c805;
+  --dth-chain: #46b641;
   --dth-on-chain: #06210a;
 }
 
 .dthelper-wrapper[data-chain="arc"] {
-  --dth-chain: #2168b5;
+  --dth-chain: #2e5f98;
 }
 
 .dthelper-wrapper {
